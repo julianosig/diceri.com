@@ -221,6 +221,12 @@ impl Room {
         self.seats.beyond_size(self.max_participants, present)
     }
 
+    /// When the seat media-identified as `identity` was last given credentials (Unix ms).
+    #[must_use]
+    pub fn seat_granted_at(&self, identity: &str) -> Option<u64> {
+        self.seats.granted_at(identity)
+    }
+
     /// The media identity of `account`'s seat, if it has joined this call before.
     #[must_use]
     pub fn seat_of(&self, account: &AccountId) -> Option<&str> {

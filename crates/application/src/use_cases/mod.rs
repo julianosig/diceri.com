@@ -3,6 +3,7 @@
 mod accounts;
 mod admission;
 mod call_events;
+mod membership;
 mod metering;
 mod plan_limits;
 mod presence;

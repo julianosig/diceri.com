@@ -70,6 +70,14 @@ impl Seats {
             .collect()
     }
 
+    /// When the seat media-identified as `identity` was last given credentials (Unix ms).
+    pub(crate) fn granted_at(&self, identity: &str) -> Option<u64> {
+        self.seats
+            .iter()
+            .find(|seat| seat.identity == identity)
+            .map(|seat| seat.issued_at_ms)
+    }
+
     pub(crate) fn identity_of(&self, account: &AccountId) -> Option<&str> {
         self.seats
             .iter()

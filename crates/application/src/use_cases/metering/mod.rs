@@ -314,9 +314,8 @@ impl MeteringService {
                 let presence = presence.clone();
                 work.spawn(within_deadline(
                     async move {
-                        if let Some(fresh) = members_of(presence.as_ref(), &room).await {
-                            tidy_members(closer.as_ref(), rooms.as_ref(), &room, fresh).await;
-                        }
+                        tidy_members(closer.as_ref(), presence.as_ref(), rooms.as_ref(), &room)
+                            .await;
                     },
                     room,
                 ));

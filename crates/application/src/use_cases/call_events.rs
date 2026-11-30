@@ -4,9 +4,10 @@
 
 use std::sync::Arc;
 
-use diceri_domain::{RoomId, surplus_listeners};
+use diceri_domain::RoomId;
 
 use super::MeteringService;
+use super::membership::confirmed_removals;
 use crate::ports::{MediaAccessError, MediaEvent, MediaPresence, MediaRoomCloser, RoomRepository};
 
 /// People's media identities; listeners are named after them (`diceri_domain::listener_identity`).
@@ -85,22 +86,13 @@ impl CallEventsService {
     }
 
     /// Removes people beyond the call's size and listeners without their person (or beyond
-    /// one per person), all from one look at the call. The room is read after that look, so
-    /// a seat granted meanwhile is counted, and by the room's one rule (owner kept, newest
-    /// grants next), so every report and the sweep agree on who goes whatever their order.
-    /// Only connections that look showed are removed: a listener connecting since has its
-    /// own identity and is never hit. Unknown presence or room: nothing (the sweep retries).
+    /// one per person), by the room's one rule shared with the sweep, each confirmed by a
+    /// second look (`membership`). Unknown presence or room: nothing (the sweep retries).
     async fn tidy(&self, room_id: RoomId) {
-        let Ok(members) = self.presence.call_members(&room_id).await else {
-            return;
-        };
-        let Ok(Some(room)) = self.rooms.find_by_id(&room_id).await else {
-            return;
-        };
-        let beyond = room.beyond_size(&members.people);
-        let surplus = surplus_listeners(&members.people, &members.listeners);
-        for identity in beyond.iter().chain(&surplus) {
-            self.remove(room_id, identity).await;
+        let removals =
+            confirmed_removals(self.presence.as_ref(), self.rooms.as_ref(), &room_id).await;
+        for identity in removals {
+            self.remove(room_id, &identity).await;
         }
     }
 

@@ -40,7 +40,10 @@ reconnects and late tokens, then reaches the API the moment it happens.
   absent are removed, so a listener reconnecting meanwhile is never hit; of one person's
   listeners only the newest stays.
 - Every report, and the sweep, look at the call first and read the room after, so a seat
-  granted meanwhile is counted.
+  granted meanwhile is counted. LiveKit removes by identity, so each decision is confirmed by a
+  second look a second later: only people still beyond the size with the same seat grant, and
+  listeners still surplus, are removed. A reconnect within that second can still be hit; it
+  rejoins (a person) or is switched back on (a listener).
 - `room_finished`: the call stops counting against the capacity (the owner keeps counting if
   they already have a newer call).
 - Webhook delivery is not guaranteed (LiveKit retries, then gives up), so the minute's sweep

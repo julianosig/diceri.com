@@ -6,6 +6,7 @@ use std::sync::Arc;
 use diceri_domain::{Room, RoomId, surplus_listeners};
 
 use crate::ports::{CallMembers, MediaAccessError, MediaPresence, MediaRoomCloser, RoomRepository};
+use crate::use_cases::membership::confirmed_removals;
 
 /// Every media room open now, from one listing; `None` when the media server cannot say.
 pub(super) async fn open_media_rooms(presence: &dyn MediaPresence) -> Option<Vec<RoomId>> {
@@ -49,22 +50,16 @@ pub(super) fn needs_tidy(room: &Room, members: &CallMembers) -> bool {
         || !surplus_listeners(&members.people, &members.listeners).is_empty()
 }
 
-/// Removes people beyond the call's size and surplus listeners from `members` (a fresh
-/// look), by the same rules as media events; the room is read after that look, so a seat
-/// granted meanwhile counts.
+/// Removes people beyond the call's size and surplus listeners, by the same rules as media
+/// events and confirmed by a second look the same way.
 pub(super) async fn tidy_members(
     closer: &dyn MediaRoomCloser,
+    presence: &dyn MediaPresence,
     rooms: &dyn RoomRepository,
     room: &RoomId,
-    members: CallMembers,
 ) {
-    let Ok(Some(stored)) = rooms.find_by_id(room).await else {
-        return;
-    };
-    let beyond = stored.beyond_size(&members.people);
-    let surplus = surplus_listeners(&members.people, &members.listeners);
-    for identity in beyond.iter().chain(&surplus) {
-        if let Err(error) = closer.remove(room, identity).await {
+    for identity in confirmed_removals(presence, rooms, room).await {
+        if let Err(error) = closer.remove(room, &identity).await {
             tracing::warn!(%error, room_id = %room, "not removed from the call");
         }
     }
