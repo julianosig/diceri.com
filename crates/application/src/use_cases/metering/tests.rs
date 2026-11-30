@@ -8,9 +8,11 @@ use diceri_domain::{Account, AccountId, Mascot, Plan, PlanLimits, Room, RoomId};
 use super::{Capacity, LimitError, MeteringService, PlanCatalogue, month_start, utc_day};
 use crate::ports::{
     AccountRepository as _, LiveRoom, MediaAccessError, MediaPresence, MediaRoomCloser,
-    PasswordHash, RoomRepository as _, StoredAccount, UsageRepository, UsageRepositoryError,
+    PasswordHash, RoomRepository as _, StoredAccount, UsageRepository,
 };
-use crate::test_support::{FakeClock, InMemoryAccounts, InMemoryRooms, private_room, room_service};
+use crate::test_support::{
+    FakeClock, InMemoryAccounts, InMemoryRooms, InMemoryUsage, private_room, room_service,
+};
 
 /// 2026-11-27 12:00 UTC.
 const NOW_MS: u64 = 1_795_780_800_000;
@@ -89,49 +91,13 @@ impl MediaRoomCloser for Closer {
     }
 }
 
-#[derive(Default)]
-struct Usage(Mutex<HashMap<(AccountId, u32), u32>>);
-
-#[async_trait]
-impl UsageRepository for Usage {
-    async fn add_minute(&self, account: &AccountId, day: u32) -> Result<u32, UsageRepositoryError> {
-        let mut minutes = self.0.lock().unwrap();
-        let total = minutes.entry((*account, day)).or_insert(0);
-        *total += 1;
-        Ok(*total)
-    }
-
-    async fn account_minutes_between(
-        &self,
-        account: &AccountId,
-        first: u32,
-        last: u32,
-    ) -> Result<u32, UsageRepositoryError> {
-        let minutes = self.0.lock().unwrap();
-        Ok(minutes
-            .iter()
-            .filter(|((owner, day), _)| owner == account && (first..=last).contains(day))
-            .map(|(_, total)| *total)
-            .sum())
-    }
-
-    async fn total_between(&self, first: u32, last: u32) -> Result<u64, UsageRepositoryError> {
-        let minutes = self.0.lock().unwrap();
-        Ok(minutes
-            .iter()
-            .filter(|((_, day), _)| (first..=last).contains(day))
-            .map(|(_, total)| u64::from(*total))
-            .sum())
-    }
-}
-
 struct Fixture {
     metering: MeteringService,
     rooms: Arc<InMemoryRooms>,
     /// One service for every room of a test, so their ids and codes differ.
     room_service: crate::use_cases::RoomService,
     accounts: Arc<InMemoryAccounts>,
-    usage: Arc<Usage>,
+    usage: Arc<InMemoryUsage>,
     people: Arc<People>,
     closer: Arc<Closer>,
 }
@@ -140,7 +106,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let rooms = Arc::new(InMemoryRooms::default());
     let accounts = Arc::new(InMemoryAccounts::default());
-    let usage = Arc::new(Usage::default());
+    let usage = Arc::new(InMemoryUsage::default());
     let people = Arc::new(People::default());
     let closer = Arc::new(Closer::default());
     let free = PlanLimits {

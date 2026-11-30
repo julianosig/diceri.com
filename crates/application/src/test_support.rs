@@ -13,7 +13,8 @@ use crate::ports::{
     AccountRepository, AccountRepositoryError, Clock, DispatchError, IdGenerator, IdParts,
     MediaAccessError, MediaAccessIssuer, MediaGrant, MediaParticipant, MediaRole, NewSession,
     PasswordHash, PasswordHasher, PasswordHasherError, RandomSource, RoomChange, RoomChangeError,
-    RoomRepository, RoomRepositoryError, StoredAccount, TranslationDispatcher,
+    RoomRepository, RoomRepositoryError, StoredAccount, TranslationDispatcher, UsageRepository,
+    UsageRepositoryError,
 };
 use crate::use_cases::RoomService;
 
@@ -273,5 +274,42 @@ impl TranslationDispatcher for RecordingDispatcher {
     async fn start(&self, room: &RoomId) -> Result<(), DispatchError> {
         self.0.lock().unwrap().push(*room);
         Ok(())
+    }
+}
+
+/// Call minutes per account and day.
+#[derive(Default)]
+pub(crate) struct InMemoryUsage(Mutex<HashMap<(AccountId, u32), u32>>);
+
+#[async_trait]
+impl UsageRepository for InMemoryUsage {
+    async fn add_minute(&self, account: &AccountId, day: u32) -> Result<u32, UsageRepositoryError> {
+        let mut minutes = self.0.lock().unwrap();
+        let total = minutes.entry((*account, day)).or_insert(0);
+        *total += 1;
+        Ok(*total)
+    }
+
+    async fn account_minutes_between(
+        &self,
+        account: &AccountId,
+        first: u32,
+        last: u32,
+    ) -> Result<u32, UsageRepositoryError> {
+        let minutes = self.0.lock().unwrap();
+        Ok(minutes
+            .iter()
+            .filter(|((owner, day), _)| owner == account && (first..=last).contains(day))
+            .map(|(_, total)| *total)
+            .sum())
+    }
+
+    async fn total_between(&self, first: u32, last: u32) -> Result<u64, UsageRepositoryError> {
+        let minutes = self.0.lock().unwrap();
+        Ok(minutes
+            .iter()
+            .filter(|((_, day), _)| (first..=last).contains(day))
+            .map(|(_, total)| u64::from(*total))
+            .sum())
     }
 }
