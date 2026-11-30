@@ -77,6 +77,15 @@ impl LiveCalls {
 }
 
 impl super::MeteringService {
+    /// Calls counted against the service's capacity now.
+    #[cfg(test)]
+    pub(crate) fn live_calls(&self) -> usize {
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .live_count()
+    }
+
     /// Someone connected to `room`'s call (a media server event): it counts at once.
     pub fn note_live(&self, room: RoomId, owner: Username) {
         let mut calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);

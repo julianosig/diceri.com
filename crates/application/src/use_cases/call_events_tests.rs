@@ -211,3 +211,36 @@ async fn rooms_of_another_deployment_are_left_alone() {
     assert_eq!(f.removed(), Vec::<String>::new());
     assert_eq!(*f.closer.0.lock().unwrap(), Vec::<RoomId>::new());
 }
+
+#[tokio::test]
+async fn a_late_finish_never_frees_a_call_people_are_back_in() {
+    use crate::test_support::metering_service;
+
+    let rooms = Arc::new(InMemoryRooms::default());
+    let room = room_service(rooms.clone())
+        .open(&owner(), private_room(), 2)
+        .await
+        .unwrap();
+    let (people, closer) = (Arc::new(People::default()), Arc::new(Closer::default()));
+    let metering = metering_service(rooms.clone());
+    let events = CallEventsService::new(rooms.clone(), people.clone(), closer)
+        .with_metering(metering.clone());
+    people
+        .0
+        .lock()
+        .unwrap()
+        .insert(room.id, vec!["p-owner".to_owned()]);
+    let joined = MediaEvent::Joined {
+        room: room.id,
+        identity: "p-owner".to_owned(),
+    };
+    events.handle(joined).await;
+    assert_eq!(metering.live_calls(), 1);
+    // The finish of the media room before this reconnect arrives late.
+    events.handle(MediaEvent::Finished { room: room.id }).await;
+    assert_eq!(metering.live_calls(), 1);
+    // Once the call is really empty, a finish frees it.
+    people.0.lock().unwrap().insert(room.id, Vec::new());
+    events.handle(MediaEvent::Finished { room: room.id }).await;
+    assert_eq!(metering.live_calls(), 0);
+}

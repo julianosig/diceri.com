@@ -111,12 +111,21 @@ impl CallEventsService {
         else {
             return;
         };
+        // A late report about a call people are back in (or may be: unknown) never frees it.
+        if !room.is_ended() && !self.is_empty(room_id).await {
+            return;
+        }
         // A late report of an older call never stops the owner's new one from counting.
         let newer = matches!(
             self.rooms.find_live_by_owner(&room.owner).await,
             Ok(Some(live)) if live.id != room_id
         );
         metering.note_finished(room_id, (!newer).then_some(&room.owner));
+    }
+
+    /// Whether nobody is in the call; `false` when the media server cannot say.
+    async fn is_empty(&self, room: RoomId) -> bool {
+        matches!(self.presence.call_members(&room).await, Ok(members) if members.people.is_empty())
     }
 
     async fn remove(&self, room: RoomId, identity: &str) {

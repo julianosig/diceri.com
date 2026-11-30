@@ -16,7 +16,7 @@ use crate::ports::{
     RoomRepository, RoomRepositoryError, StoredAccount, TranslationDispatcher, UsageRepository,
     UsageRepositoryError,
 };
-use crate::use_cases::RoomService;
+use crate::use_cases::{Capacity, MeteringService, PlanCatalogue, RoomService};
 
 /// A private, host-approved room.
 pub(crate) fn private_room() -> RoomSettings {
@@ -312,4 +312,16 @@ impl UsageRepository for InMemoryUsage {
             .map(|(_, total)| u64::from(*total))
             .sum())
     }
+}
+
+/// Metering with default plans and capacity, over `rooms`.
+pub(crate) fn metering_service(rooms: Arc<dyn RoomRepository>) -> MeteringService {
+    MeteringService::new(
+        rooms,
+        Arc::new(InMemoryAccounts::default()),
+        Arc::new(InMemoryUsage::default()),
+        Arc::new(FakeClock(AtomicU64::new(0))),
+        PlanCatalogue::default(),
+        Capacity::default(),
+    )
 }
