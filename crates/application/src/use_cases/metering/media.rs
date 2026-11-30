@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 
+use futures_util::future::join_all;
+
 use diceri_domain::{Room, RoomId, surplus_listeners};
 
 use crate::ports::{CallMembers, MediaAccessError, MediaPresence, MediaRoomCloser, RoomRepository};
@@ -58,10 +60,16 @@ pub(super) async fn tidy_members(
     rooms: &dyn RoomRepository,
     room: &RoomId,
 ) {
-    for identity in confirmed_removals(presence, rooms, room).await {
-        if let Err(error) = closer.remove(room, &identity).await {
-            tracing::warn!(%error, room_id = %room, "not removed from the call");
-        }
+    let removals = confirmed_removals(presence, rooms, room).await;
+    // All at once: none waits behind a slow one, past what was just confirmed.
+    let results = join_all(
+        removals
+            .iter()
+            .map(|identity| closer.remove(room, identity)),
+    )
+    .await;
+    for error in results.into_iter().filter_map(Result::err) {
+        tracing::warn!(%error, room_id = %room, "not removed from the call");
     }
 }
 

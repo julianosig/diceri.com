@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+use futures_util::future::join_all;
+
 use diceri_domain::RoomId;
 
 use super::MeteringService;
@@ -80,7 +82,10 @@ impl CallEventsService {
 
     /// A person leaving takes their listener along; anything else is tidied the same way.
     async fn left(&self, room_id: RoomId, identity: &str) {
-        if identity.starts_with(PERSON_PREFIX) {
+        // Rooms of another deployment: not even a question to the media server.
+        if identity.starts_with(PERSON_PREFIX)
+            && matches!(self.rooms.find_by_id(&room_id).await, Ok(Some(_)))
+        {
             self.tidy(room_id).await;
         }
     }
@@ -91,9 +96,13 @@ impl CallEventsService {
     async fn tidy(&self, room_id: RoomId) {
         let removals =
             confirmed_removals(self.presence.as_ref(), self.rooms.as_ref(), &room_id).await;
-        for identity in removals {
-            self.remove(room_id, &identity).await;
-        }
+        // All at once: none waits behind a slow one, past what was just confirmed.
+        join_all(
+            removals
+                .iter()
+                .map(|identity| self.remove(room_id, identity)),
+        )
+        .await;
     }
 
     async fn finished(&self, room_id: RoomId) {
