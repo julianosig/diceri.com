@@ -244,3 +244,43 @@ async fn a_late_finish_never_frees_a_call_people_are_back_in() {
     events.handle(MediaEvent::Finished { room: room.id }).await;
     assert_eq!(metering.live_calls(), 0);
 }
+
+/// Answers that the call is empty, but only after a reconnect's join was recorded.
+struct EmptyAfterAJoin(MeteringService, Room);
+
+#[async_trait]
+impl MediaPresence for EmptyAfterAJoin {
+    async fn live_rooms(&self) -> Result<Vec<LiveRoom>, MediaAccessError> {
+        Ok(Vec::new())
+    }
+
+    async fn open_rooms(&self) -> Result<Vec<RoomId>, MediaAccessError> {
+        Ok(Vec::new())
+    }
+
+    async fn identities_in(&self, _: &RoomId) -> Result<Vec<String>, MediaAccessError> {
+        Ok(Vec::new())
+    }
+
+    async fn call_members(&self, _: &RoomId) -> Result<CallMembers, MediaAccessError> {
+        self.0.note_live(self.1.id, self.1.owner.clone());
+        Ok(CallMembers::default())
+    }
+}
+
+#[tokio::test]
+async fn a_join_while_the_call_looks_empty_keeps_it_counted() {
+    use crate::test_support::metering_service;
+
+    let rooms = Arc::new(InMemoryRooms::default());
+    let room = room_service(rooms.clone())
+        .open(&owner(), private_room(), 2)
+        .await
+        .unwrap();
+    let metering = metering_service(rooms.clone());
+    let presence = Arc::new(EmptyAfterAJoin(metering.clone(), room.clone()));
+    let events = CallEventsService::new(rooms, presence, Arc::new(Closer::default()))
+        .with_metering(metering.clone());
+    events.handle(MediaEvent::Finished { room: room.id }).await;
+    assert_eq!(metering.live_calls(), 1);
+}

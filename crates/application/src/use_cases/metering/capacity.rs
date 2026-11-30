@@ -21,6 +21,9 @@ pub(super) struct LiveCalls {
     pub(super) admitted: HashMap<Username, u64>,
     /// When the media server last answered about each owner's call (Unix ms).
     observed: HashMap<Username, u64>,
+    /// The latest join reported in each call, numbered across all calls (never reused).
+    joins: HashMap<RoomId, u64>,
+    last_join: u64,
 }
 
 impl LiveCalls {
@@ -37,6 +40,8 @@ impl LiveCalls {
         for owner in seen_owners {
             self.observed.insert(owner.clone(), now_ms);
         }
+        // Join marks only matter for calls still counted (a finish then never frees them).
+        self.joins.retain(|room, _| in_call.contains(room));
         self.in_call = in_call;
         self.live_owners = live_owners;
     }
@@ -89,14 +94,29 @@ impl super::MeteringService {
     /// Someone connected to `room`'s call (a media server event): it counts at once.
     pub fn note_live(&self, room: RoomId, owner: Username) {
         let mut calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);
+        calls.last_join += 1;
+        let mark = calls.last_join;
+        calls.joins.insert(room, mark);
         calls.in_call.insert(room);
         calls.live_owners.insert(owner);
     }
 
-    /// `room`'s media room closed: it stops counting (a reservation still holds its time).
-    /// `owner` is `None` when they already have another call, which keeps counting.
-    pub fn note_finished(&self, room: RoomId, owner: Option<&Username>) {
+    /// The latest join reported in `room`'s call, to hand back to `note_finished`.
+    #[must_use]
+    pub fn join_mark(&self, room: RoomId) -> u64 {
+        let calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);
+        calls.joins.get(&room).copied().unwrap_or(0)
+    }
+
+    /// `room`'s media room closed: it stops counting (a reservation still holds its time),
+    /// unless someone joined since `mark` (from `join_mark`, taken before checking the call
+    /// was empty). `owner` is `None` when they already have another call, which keeps counting.
+    pub fn note_finished(&self, room: RoomId, owner: Option<&Username>, mark: u64) {
         let mut calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);
+        if calls.joins.get(&room).copied().unwrap_or(0) != mark {
+            return;
+        }
+        calls.joins.remove(&room);
         calls.in_call.remove(&room);
         if let Some(owner) = owner {
             calls.live_owners.remove(owner);

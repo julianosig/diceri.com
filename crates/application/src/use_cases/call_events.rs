@@ -111,6 +111,8 @@ impl CallEventsService {
         else {
             return;
         };
+        // Taken before looking: someone joining while the call looks empty keeps it counted.
+        let mark = metering.join_mark(room_id);
         // A late report about a call people are back in (or may be: unknown) never frees it.
         if !room.is_ended() && !self.is_empty(room_id).await {
             return;
@@ -120,7 +122,7 @@ impl CallEventsService {
             self.rooms.find_live_by_owner(&room.owner).await,
             Ok(Some(live)) if live.id != room_id
         );
-        metering.note_finished(room_id, (!newer).then_some(&room.owner));
+        metering.note_finished(room_id, (!newer).then_some(&room.owner), mark);
     }
 
     /// Whether nobody is in the call; `false` when the media server cannot say.
