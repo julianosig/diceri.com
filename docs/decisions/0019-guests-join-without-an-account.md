@@ -41,8 +41,9 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
   up at startup, as guests' networks are never stored), so one network cannot take everyone's
   places or fill a room's voices; a visit records at most 5 voices and a network 30 an hour
   (each costs recognition and a clone), and guests' recordings take at most 512 MiB of memory
-  in all (a refused upload is never charged); a person holds one join request per room (asking
-  again replaces it), and a visit that ends withdraws its requests.
+  in all (a refused upload is never charged; a visit is charged its largest kept recording);
+  a person holds one join request per room (asking again replaces it), one network's guests
+  wait with at most 3 in a room, and a visit that ends withdraws its requests.
 - A guest may ask to join (knock) and record a voice, as an account does. Opening a room
   and everything under `/accounts` stay for accounts.
 - A guest's recording and clone are kept like an account's (ADR 0015/0017) but in memory, so
