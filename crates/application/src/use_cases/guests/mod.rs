@@ -3,7 +3,7 @@
 //! (longer while they are in calls). When a visit ends (sign-up, sign-in, "no thanks", time)
 //! it stops at once; what it leaves behind is cleaned up apart (`cleanup.rs`).
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -73,6 +73,8 @@ struct Visits {
     ending: HashMap<AccountId, Ending>,
     /// When each network's guests recorded in the last hour.
     recorded: HashMap<NetworkId, VecDeque<u64>>,
+    /// Visits being cleaned up right now: one cleanup at a time each.
+    cleaning: HashSet<AccountId>,
 }
 
 #[derive(Clone)]
@@ -220,7 +222,8 @@ impl GuestService {
         }
         if let Some(visit) = visits.live.get_mut(guest) {
             visit.recordings += 1;
-            visit.audio_bytes = bytes;
+            // The larger: a refused upload never lowers what the kept recording is charged.
+            visit.audio_bytes = visit.audio_bytes.max(bytes);
         }
         Ok(())
     }
@@ -247,6 +250,15 @@ impl GuestService {
                     leftover,
                     network: visit.network,
                     audio_bytes: visit.audio_bytes,
+                };
+                visits.ending.insert(*guest, ending);
+            } else if !visits.ending.contains_key(guest) {
+                // Already cleaned up, yet something of it landed since (a recording that
+                // finished late): cleaned up once more.
+                let ending = Ending {
+                    leftover: Leftover::Forget,
+                    network: None,
+                    audio_bytes: 0,
                 };
                 visits.ending.insert(*guest, ending);
             }

@@ -167,6 +167,12 @@ fn guests_recordings_take_only_so_much_memory() {
         f.guests.note_recording(&second, 11).unwrap_err(),
         GuestError::Full
     );
+    // A tiny upload (refused later) never lowers what the kept recording is charged.
+    f.guests.note_recording(&first, 1).unwrap();
+    assert_eq!(
+        f.guests.note_recording(&second, 11).unwrap_err(),
+        GuestError::Full
+    );
     // Recording again replaces one's own: it does not add up.
     f.guests
         .note_recording(&first, MAX_GUEST_AUDIO_BYTES)

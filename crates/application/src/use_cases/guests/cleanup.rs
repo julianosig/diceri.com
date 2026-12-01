@@ -43,6 +43,12 @@ impl GuestService {
                     visits.ending.insert(id, ending);
                 }
             }
+            // Only the last hour of recordings is ever looked at.
+            visits.recorded.retain(|_, times| {
+                times
+                    .back()
+                    .is_some_and(|at| now.saturating_sub(*at) < super::HOUR_MS)
+            });
             visits.ending.keys().copied().collect()
         };
         join_all(ending.into_iter().map(|guest| self.clean_up(guest))).await;
@@ -88,13 +94,25 @@ impl GuestService {
         first_error.map_or(Ok(deleted), Err)
     }
 
-    /// Cleans up one ended visit; on failure it stays for the next sweep. The voice goes
-    /// first (waiting for any recording still finishing), then the rooms, so a recording that
-    /// lands meanwhile is still taken out of its room.
+    /// Cleans up one ended visit, one cleanup at a time each; on failure it stays for the
+    /// next sweep.
     pub(super) async fn clean_up(&self, guest: AccountId) {
+        if !self.lock().cleaning.insert(guest) {
+            return;
+        }
+        self.clean_up_alone(guest).await;
+        self.lock().cleaning.remove(&guest);
+    }
+
+    /// Rooms first (its requests go, so no more credentials), then the voice (waiting for any
+    /// recording still finishing), then rooms again, for a voice registered meanwhile.
+    async fn clean_up_alone(&self, guest: AccountId) {
         let Some(leftover) = self.lock().ending.get(&guest).map(|ending| ending.leftover) else {
             return;
         };
+        if let Err(error) = self.leave_rooms(guest).await {
+            return warn_failed(Some(&guest), &error);
+        }
         if let Some(voices) = &self.voices {
             if let Leftover::HandOver(account) = leftover {
                 if let Err(error) = voices.hand_over(&guest, &account).await {
