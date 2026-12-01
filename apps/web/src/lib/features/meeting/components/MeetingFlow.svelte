@@ -45,15 +45,20 @@
 	let rejoinFailed = $state(false);
 	/** While a guest declines the account, their visit is ending: rejoining waits. */
 	let declining = $state(false);
+	/** While rejoining renews the visit, declining waits. */
+	let rejoining = $state(false);
 
 	/** Back to pre-join; a visitor (who may have declined the account) renews the visit. */
 	async function rejoin(): Promise<void> {
 		rejoinFailed = false;
+		rejoining = true;
 		try {
 			if (visitor) await startGuestVisit();
 			flow.phase = 'prejoin';
 		} catch {
 			rejoinFailed = true;
+		} finally {
+			rejoining = false;
 		}
 	}
 	// Every room API path uses the link code (never shown: it opens the room).
@@ -135,7 +140,7 @@
 				{/if}
 				<div class="flex gap-3">
 					{#if flow.phase === 'left'}
-						<Button variant="secondary" onclick={rejoin} disabled={declining}>
+						<Button variant="secondary" onclick={rejoin} disabled={declining || rejoining}>
 							{i18n.t.meeting.rejoin}
 						</Button>
 					{/if}
@@ -148,7 +153,7 @@
 					<p role="alert" class="text-sm text-red-600">{i18n.t.onboarding.failed}</p>
 				{/if}
 				{#if guest}
-					<GuestOffer ondeclining={(busy: boolean) => (declining = busy)} />
+					<GuestOffer busy={rejoining} ondeclining={(busy: boolean) => (declining = busy)} />
 				{/if}
 				{#if flow.transcript}
 					<TranscriptView transcript={flow.transcript} />

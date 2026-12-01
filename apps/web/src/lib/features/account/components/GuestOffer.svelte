@@ -12,9 +12,11 @@
 	interface Props {
 		/** Told while declining runs: nothing else may use the visit meanwhile (rejoin). */
 		ondeclining?: (busy: boolean) => void;
+		/** Something else is using the visit (rejoining): declining waits. */
+		busy?: boolean;
 	}
 
-	let { ondeclining }: Props = $props();
+	let { ondeclining, busy = false }: Props = $props();
 	let declined = $state(false);
 	let declining = $state(false);
 	let failed = $state(false);
@@ -50,7 +52,7 @@
 				<UserPlus class="size-4" aria-hidden="true" />
 				{i18n.t.meeting.guestSignUp}
 			</a>
-			<Button variant="ghost" onclick={decline} disabled={declining}>
+			<Button variant="ghost" onclick={decline} disabled={declining || busy}>
 				{i18n.t.meeting.guestNoThanks}
 			</Button>
 		</div>
