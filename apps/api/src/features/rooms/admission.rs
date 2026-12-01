@@ -62,9 +62,15 @@ pub(crate) async fn knock(
     Json(body): Json<ProfileRequest>,
 ) -> Result<(StatusCode, Json<KnockResponse>), ApiError> {
     require_voice(&state, &body)?;
+    // A network's guests wait with only a few requests per room (ADR 0019).
+    let peers = if caller.is_guest {
+        state.guests.network_peers(&caller.id)
+    } else {
+        Vec::new()
+    };
     let knock = state
         .admission
-        .knock(&parse_room_code(&code)?, &caller.id, body.profile()?)
+        .knock_among(&parse_room_code(&code)?, &caller.id, body.profile()?, peers)
         .await?;
     // A visit that ended while this was answered: its request must not stay behind.
     if caller.is_guest && !state.guests.is_live(&caller.id) {
@@ -106,9 +112,9 @@ pub(crate) async fn outcome(
         RequestStatus::Denied => return Ok(Json(KnockOutcome::Denied.into())),
         RequestStatus::Admitted => {}
     }
-    // A guest whose visit ended (declined, signed up, ran out) gets no more credentials; one
-    // still visiting keeps their visit for the call (ADR 0019).
-    if !state.guests.admit_to_call(&caller) {
+    // A guest whose visit ended (declined, signed up, ran out) gets no more credentials
+    // (ADR 0019): refused before anything is prepared for them.
+    if !state.guests.may_join_call(&caller) {
         return Err(ApiError::Forbidden);
     }
     state
@@ -118,7 +124,8 @@ pub(crate) async fn outcome(
     // A decision is final: the request is still admitted here.
     let outcome = state.admission.outcome(&code, &request_id, &key).await?;
     // Checked again: a guest may have ended their visit (and their request been withdrawn)
-    // while the call was being prepared.
+    // while the call was being prepared. Only now, with credentials in hand, does a guest's
+    // visit last for the call: a refused attempt never prolongs it.
     state
         .admission
         .request_status(&code, &request_id, &key)

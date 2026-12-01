@@ -161,6 +161,21 @@ impl GuestService {
         found
     }
 
+    /// The other guests visiting from `guest`'s network (none when it is not known).
+    #[must_use]
+    pub fn network_peers(&self, guest: &AccountId) -> Vec<AccountId> {
+        let visits = self.lock();
+        let Some(network) = visits.live.get(guest).and_then(|visit| visit.network) else {
+            return Vec::new();
+        };
+        visits
+            .live
+            .iter()
+            .filter(|(id, visit)| *id != guest && visit.network == Some(network))
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
     /// Whether `guest`'s visit is still on.
     #[must_use]
     pub fn is_live(&self, guest: &AccountId) -> bool {
@@ -171,9 +186,19 @@ impl GuestService {
             .is_some_and(|visit| !expired(visit, now))
     }
 
-    /// `id` is about to be given call credentials: refused (`false`) for a guest whose
-    /// visit is over; a guest still visiting keeps it for the length of a call. Anyone who
-    /// is not a guest is let through.
+    /// Whether `id` may be given call credentials: not a guest whose visit is over. Anyone
+    /// who is not a guest may. Changes nothing (see `admit_to_call`).
+    #[must_use]
+    pub fn may_join_call(&self, id: &AccountId) -> bool {
+        let now = self.clock.now_ms();
+        let visits = self.lock();
+        !visits.ending.contains_key(id)
+            && visits.live.get(id).is_none_or(|visit| !expired(visit, now))
+    }
+
+    /// `id` is being given call credentials: refused (`false`) for a guest whose visit is
+    /// over; a guest still visiting keeps it for the length of a call. Called only once the
+    /// credentials exist, so a refused attempt never prolongs a visit.
     #[must_use]
     pub fn admit_to_call(&self, id: &AccountId) -> bool {
         let now = self.clock.now_ms();
@@ -247,7 +272,9 @@ impl GuestService {
         };
         if let Some(visit) = self.lock().live.get_mut(guest) {
             visit.reserved_bytes = visit.reserved_bytes.saturating_sub(bytes);
-            visit.audio_bytes = held;
+            // Never lower: uploads side by side may be read in any order (counting high is
+            // the safe side; a visit's recordings are few).
+            visit.audio_bytes = visit.audio_bytes.max(held);
         }
     }
 

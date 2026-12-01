@@ -198,3 +198,15 @@ async fn a_late_ending_never_turns_a_hand_over_into_a_deletion() {
         matches!(leftover, Some(Leftover::HandOver(to)) if to == account) || leftover.is_none()
     );
 }
+
+#[tokio::test]
+async fn asking_without_getting_credentials_never_prolongs_a_visit() {
+    let f = fixture();
+    let (id, key) = f.guests.start(None).unwrap();
+    f.clock.0.fetch_add(GUEST_TTL_MS - 1, Ordering::Relaxed);
+    // An attempt that got no credentials (the call was full, say).
+    assert!(f.guests.may_join_call(&id));
+    f.clock.0.fetch_add(1, Ordering::Relaxed);
+    assert!(!f.guests.may_join_call(&id));
+    assert_eq!(f.guests.authenticate(&key), None);
+}

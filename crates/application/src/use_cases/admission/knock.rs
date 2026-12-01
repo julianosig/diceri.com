@@ -11,6 +11,18 @@ impl AdmissionService {
         account: &AccountId,
         profile: ParticipantProfile,
     ) -> Result<Knock, AdmissionError> {
+        self.knock_among(code, account, profile, Vec::new()).await
+    }
+
+    /// `knock` for a guest whose network's other guests are `peers`: one network waits
+    /// with only a few requests in a room (`Room::MAX_PENDING_PER_NETWORK`).
+    pub async fn knock_among(
+        &self,
+        code: &RoomCode,
+        account: &AccountId,
+        profile: ParticipantProfile,
+        peers: Vec<AccountId>,
+    ) -> Result<Knock, AdmissionError> {
         let room = self.load(code).await?;
         room.ensure_open()?;
         ensure_voice_belongs(&room, account, &profile)?;
@@ -21,7 +33,7 @@ impl AdmissionService {
         let request = JoinRequest::new(request_id, *account, profile, key.clone());
         let knock = move |room: &mut Room| {
             room.ensure_open()?;
-            room.knock(request)
+            room.knock_among(request, &peers)
         };
         self.rooms.modify(&room.id, Box::new(knock)).await?;
         Ok(Knock { request_id, key })
