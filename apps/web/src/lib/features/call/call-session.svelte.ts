@@ -28,15 +28,11 @@ import { LiveLevel } from './level-meter.ts';
 import { CallMonitor, type MonitorMode } from './call-monitor.svelte.ts';
 import { applyEnhancedFilter, outgoingMediaTrack } from './noise-filter.ts';
 import {
-	AGENT_IDENTITY,
 	CAPTIONS_TOPIC,
 	CaptionFeed,
-	OUTPUT_LANGUAGE_ATTRIBUTE,
-	originalVolume,
 	parseCaption,
-	parseTranslatedTrack,
+	RemoteAudio,
 	TranscriptLog,
-	wantsTranslatedTrack,
 	type Listener
 } from '#lib/features/translation/index.ts';
 import { StatsPoller, type CallMetrics } from './stats/stats-poller.ts';
@@ -84,9 +80,11 @@ export class CallSession {
 	readonly transcript = new TranscriptLog();
 
 	#room = new Room({ adaptiveStream: true, dynacast: true });
-	// Bookkeeping only, never rendered, so it does not need to be reactive.
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	#remoteElements = new Map<RemoteTrack, HTMLMediaElement>();
+	readonly #remoteAudio = new RemoteAudio({
+		room: this.#room,
+		listener: () => this.#listener(),
+		detectedLanguage: (speaker) => this.captions.detectedLanguage(speaker)
+	});
 	readonly #level = new LiveLevel((level) => (this.level = level));
 	readonly #monitor: CallMonitor;
 	/** Set as soon as the call is being left: nothing may capture audio after it. */
@@ -120,7 +118,7 @@ export class CallSession {
 		this.captions = new CaptionFeed(
 			() => this.#listener(),
 			(speaker) => {
-				this.#updateOriginalVolume(speaker);
+				this.#remoteAudio.updateOriginal(speaker);
 			}
 		);
 		this.#bindRoomEvents();
@@ -306,8 +304,7 @@ export class CallSession {
 			await this.#stopMeter();
 		} finally {
 			// Leaving the room never depends on the extras closing cleanly.
-			for (const element of this.#remoteElements.values()) element.remove();
-			this.#remoteElements.clear();
+			this.#remoteAudio.clear();
 			this.status = 'idle';
 			this.participants = [];
 			await this.#room.disconnect();
@@ -398,7 +395,7 @@ export class CallSession {
 					publication: RemoteTrackPublication,
 					participant: RemoteParticipant
 				) => {
-					this.#onTrackSubscribed(track, publication, participant);
+					this.#remoteAudio.subscribed(track, publication, participant);
 				}
 			)
 			.on(RoomEvent.DataReceived, (payload: Uint8Array, _participant, _kind, topic?: string) => {
@@ -409,13 +406,10 @@ export class CallSession {
 				this.transcript.record(caption, this.#nameOf(caption.speaker));
 			})
 			.on(RoomEvent.TrackPublished, (publication: RemoteTrackPublication) => {
-				if (publication.trackName.startsWith('tr:') && !this.#wants(publication)) {
-					publication.setSubscribed(false);
-				}
+				this.#remoteAudio.published(publication);
 			})
 			.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
-				this.#remoteElements.get(track)?.remove();
-				this.#remoteElements.delete(track);
+				this.#remoteAudio.unsubscribed(track);
 			})
 			.on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
 				if (reason === DisconnectReason.ROOM_DELETED) this.options.onEndedByHost?.();
@@ -426,38 +420,6 @@ export class CallSession {
 			.on(RoomEvent.AudioPlaybackStatusChanged, () => {
 				this.audioBlocked = !this.#room.canPlaybackAudio;
 			});
-	}
-
-	/**
-	 * Plays the translation into this listener's language, or the original voice when it is
-	 * already in that language (never both); other translations are unsubscribed.
-	 */
-	#onTrackSubscribed(
-		track: RemoteTrack,
-		publication: RemoteTrackPublication,
-		participant: RemoteParticipant
-	): void {
-		if (!(track instanceof RemoteAudioTrack)) return;
-		if (participant.identity === AGENT_IDENTITY) {
-			if (this.#wants(publication)) this.#attachRemote(track, 1);
-			else publication.setSubscribed(false);
-			return;
-		}
-		this.#attachRemote(track, this.#originalVolumeOf(participant));
-	}
-
-	/** Silent unless this person speaks the language this listener hears (then no translation). */
-	#originalVolumeOf(speaker: RemoteParticipant): number {
-		return originalVolume(
-			this.captions.detectedLanguage(speaker.identity),
-			speaker.attributes[OUTPUT_LANGUAGE_ATTRIBUTE],
-			this.options.outputLanguage
-		);
-	}
-
-	#wants(publication: RemoteTrackPublication): boolean {
-		const translated = parseTranslatedTrack(publication.trackName);
-		return translated !== undefined && wantsTranslatedTrack(translated, this.#listener());
 	}
 
 	#listener(): Listener {
@@ -472,21 +434,5 @@ export class CallSession {
 			return this.#room.localParticipant.name || 'You';
 		}
 		return this.#room.remoteParticipants.get(identity)?.name || 'Guest';
-	}
-
-	/** Re-applies it when a speaker is detected in a new language. */
-	#updateOriginalVolume(speaker: string): void {
-		const participant = this.#room.remoteParticipants.get(speaker);
-		const track = participant?.getTrackPublication(Track.Source.Microphone)?.track;
-		if (!participant || !(track instanceof RemoteAudioTrack)) return;
-		track.setVolume(this.#originalVolumeOf(participant));
-	}
-
-	#attachRemote(track: RemoteAudioTrack, volume: number): void {
-		track.setVolume(volume);
-		const element = track.attach();
-		element.hidden = true;
-		document.body.append(element);
-		this.#remoteElements.set(track, element);
 	}
 }

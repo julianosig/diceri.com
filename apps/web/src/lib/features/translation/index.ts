@@ -14,4 +14,5 @@ export {
 	type Listener,
 	type TranslatedTrack
 } from './translation-routing.ts';
+export { RemoteAudio } from './remote-audio.ts';
 export { LANGUAGES, languageLabel, matchBrowserLanguage } from './languages.ts';
