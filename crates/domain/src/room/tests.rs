@@ -151,3 +151,14 @@ fn pending_requests_are_capped() {
     }
     assert_eq!(room.knock(request(50)), Err(RoomRuleError::TooManyPending));
 }
+
+#[test]
+fn asking_again_replaces_the_earlier_request() {
+    let mut room = room();
+    let first = request(1);
+    let mut again = request(2);
+    again.account = first.account;
+    room.knock(first).unwrap();
+    room.knock(again).unwrap();
+    assert_eq!(room.pending().count(), 1);
+}

@@ -117,8 +117,12 @@ impl Room {
             .and_then(|r| self.seats.identity_of(&r.account))
     }
 
-    /// Adds a join request; in an open room it is admitted at once.
+    /// Adds a join request; in an open room it is admitted at once. One person waits with
+    /// one request: asking again replaces their earlier one, so nobody fills the list alone.
     pub fn knock(&mut self, mut request: JoinRequest) -> Result<(), RoomRuleError> {
+        let account = request.account;
+        self.requests
+            .retain(|r| !(r.account == account && r.status == RequestStatus::Pending));
         if self.pending().count() >= Self::MAX_PENDING_REQUESTS {
             return Err(RoomRuleError::TooManyPending);
         }
