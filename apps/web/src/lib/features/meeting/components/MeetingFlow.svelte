@@ -32,10 +32,17 @@
 
 	let { room, hostKey, meetingUrl, header, oncall, guest = false }: Props = $props();
 
+	let rejoinFailed = $state(false);
+
 	/** Back to pre-join; a guest who declined the account starts a new visit first. */
 	async function rejoin(): Promise<void> {
-		if (guest) await startGuestVisit().catch(() => undefined);
-		flow.phase = 'prejoin';
+		rejoinFailed = false;
+		try {
+			if (guest) await startGuestVisit();
+			flow.phase = 'prejoin';
+		} catch {
+			rejoinFailed = true;
+		}
 	}
 	// Every room API path uses the link code (never shown: it opens the room).
 	// svelte-ignore state_referenced_locally
@@ -125,6 +132,9 @@
 						{i18n.t.meeting.home}
 					</a>
 				</div>
+				{#if rejoinFailed}
+					<p role="alert" class="text-sm text-red-600">{i18n.t.onboarding.failed}</p>
+				{/if}
 				{#if guest}
 					<GuestOffer />
 				{/if}
