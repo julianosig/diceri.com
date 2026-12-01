@@ -239,7 +239,9 @@ export const de: Messages = {
 		guestOfferText:
 			'Erstellen Sie ein kostenloses Konto, um die gerade aufgenommene Stimme zu behalten und einen eigenen Raum zu bekommen.',
 		guestSignUp: 'Konto erstellen',
-		guestNoThanks: 'Nein danke, meine Stimme löschen'
+		guestNoThanks: 'Nein danke, meine Stimme löschen',
+		guestDeclineFailed:
+			'Ihre Stimme konnte gerade nicht gelöscht werden. Versuchen Sie es gleich noch einmal.'
 	},
 	transcript: {
 		title: 'Transkript',

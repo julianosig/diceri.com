@@ -10,10 +10,17 @@
 	 * and have it deleted at once.
 	 */
 	let declined = $state(false);
+	let failed = $state(false);
 
+	/** Hidden only once the voice is really deleted; otherwise the person can try again. */
 	async function decline(): Promise<void> {
-		declined = true;
-		await endGuestVisit().catch(() => undefined);
+		failed = false;
+		try {
+			await endGuestVisit();
+			declined = true;
+		} catch {
+			failed = true;
+		}
 	}
 </script>
 
@@ -33,5 +40,8 @@
 			</a>
 			<Button variant="ghost" onclick={decline}>{i18n.t.meeting.guestNoThanks}</Button>
 		</div>
+		{#if failed}
+			<p role="alert" class="mt-3 text-sm text-red-600">{i18n.t.meeting.guestDeclineFailed}</p>
+		{/if}
 	</aside>
 {/if}

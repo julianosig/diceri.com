@@ -54,9 +54,10 @@
 	/** Recording your own voice: offered only when this deployment has it. */
 	let voiceCloning = $state(false);
 
+	/** An account's kept recording, or a guest's from earlier in the visit (a reload). */
 	async function reuseKeptVoice(): Promise<void> {
-		const account = await currentAccount().catch(() => null);
-		if (account?.hasVoice) await recorder.useKept();
+		const account = await currentAccount().catch(() => undefined);
+		if (account?.hasVoice || account === null) await recorder.useKept();
 	}
 
 	onMount(() => {

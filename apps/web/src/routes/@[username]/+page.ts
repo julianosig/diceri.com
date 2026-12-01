@@ -13,12 +13,13 @@ import type { PageLoad } from './$types';
  */
 export const load: PageLoad = async ({ params, fetch }) => {
 	const username = params.username.toLowerCase();
-	const account = await currentAccount(fetch).catch(() => null);
+	// `undefined`: could not tell (never taken for signed out, so never made a guest).
+	const account = await currentAccount(fetch).catch(() => undefined);
 	if (account?.username === username) redirect(307, resolve('/open'));
 	try {
 		const room = await getUserRoom(username, fetch);
 		// A room is live for visitors once someone is in its call (`people` unknown: live).
-		const guest = room.people !== 0 && !account;
+		const guest = room.people !== 0 && account === null;
 		if (guest) await startGuestVisit(fetch);
 		return { username, room, profile: null, guest };
 	} catch (cause) {

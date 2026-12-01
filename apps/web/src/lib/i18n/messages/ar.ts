@@ -231,7 +231,8 @@ export const ar: Messages = {
 		guestOfferTitle: 'هل أعجبك التحدث بصوتك؟',
 		guestOfferText: 'أنشئ حسابًا مجانيًا لتحتفظ بالصوت الذي سجلته للتو وتحصل على غرفتك الخاصة.',
 		guestSignUp: 'إنشاء حسابي',
-		guestNoThanks: 'لا شكرًا، احذف صوتي'
+		guestNoThanks: 'لا شكرًا، احذف صوتي',
+		guestDeclineFailed: 'تعذّر حذف صوتك الآن. حاول مرة أخرى بعد قليل.'
 	},
 	transcript: {
 		title: 'النص المكتوب',

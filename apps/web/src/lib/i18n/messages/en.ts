@@ -235,7 +235,8 @@ export const en = {
 		guestOfferText:
 			'Create a free account to keep the voice you just recorded and get your own room.',
 		guestSignUp: 'Create my account',
-		guestNoThanks: 'No thanks, delete my voice'
+		guestNoThanks: 'No thanks, delete my voice',
+		guestDeclineFailed: 'Your voice could not be deleted right now. Try again in a moment.'
 	},
 	transcript: {
 		title: 'Transcript',

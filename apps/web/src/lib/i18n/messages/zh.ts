@@ -226,7 +226,8 @@ export const zh: Messages = {
 		guestOfferTitle: '喜欢用自己的声音交流吗？',
 		guestOfferText: '创建免费账户，即可保留刚刚录制的声音，并拥有自己的房间。',
 		guestSignUp: '创建我的账户',
-		guestNoThanks: '不用了，删除我的声音'
+		guestNoThanks: '不用了，删除我的声音',
+		guestDeclineFailed: '暂时无法删除你的声音，请稍后再试。'
 	},
 	transcript: {
 		title: '文字记录',

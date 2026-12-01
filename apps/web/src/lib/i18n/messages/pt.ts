@@ -232,7 +232,8 @@ export const pt: Messages = {
 		guestOfferText:
 			'Crie uma conta grátis para manter a voz que você acabou de gravar e ter sua própria sala.',
 		guestSignUp: 'Criar minha conta',
-		guestNoThanks: 'Não, obrigado: apagar minha voz'
+		guestNoThanks: 'Não, obrigado: apagar minha voz',
+		guestDeclineFailed: 'Não foi possível apagar sua voz agora. Tente de novo em instantes.'
 	},
 	transcript: {
 		title: 'Transcrição',

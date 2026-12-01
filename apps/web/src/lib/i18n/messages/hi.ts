@@ -227,7 +227,8 @@ export const hi: Messages = {
 		guestOfferTitle: 'अपनी आवाज़ में बात करना पसंद आया?',
 		guestOfferText: 'मुफ़्त खाता बनाएँ, ताकि अभी रिकॉर्ड की गई आवाज़ आपके पास रहे और आपको अपना कमरा मिले।',
 		guestSignUp: 'मेरा खाता बनाएँ',
-		guestNoThanks: 'नहीं, धन्यवाद: मेरी आवाज़ हटाएँ'
+		guestNoThanks: 'नहीं, धन्यवाद: मेरी आवाज़ हटाएँ',
+		guestDeclineFailed: 'अभी आपकी आवाज़ हटाई नहीं जा सकी। थोड़ी देर बाद फिर कोशिश करें।'
 	},
 	transcript: {
 		title: 'ट्रांसक्रिप्ट',

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { i18n } from '#lib/i18n/index.ts';
-	import { GuestOffer } from '#lib/features/account/index.ts';
+	import { GuestOffer, startGuestVisit } from '#lib/features/account/index.ts';
 	import { onMount, type Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { House } from '@lucide/svelte';
@@ -31,6 +31,12 @@
 	}
 
 	let { room, hostKey, meetingUrl, header, oncall, guest = false }: Props = $props();
+
+	/** Back to pre-join; a guest who declined the account starts a new visit first. */
+	async function rejoin(): Promise<void> {
+		if (guest) await startGuestVisit().catch(() => undefined);
+		flow.phase = 'prejoin';
+	}
 	// Every room API path uses the link code (never shown: it opens the room).
 	// svelte-ignore state_referenced_locally
 	const roomId = room.code;
@@ -110,7 +116,7 @@
 				{/if}
 				<div class="flex gap-3">
 					{#if flow.phase === 'left'}
-						<Button variant="secondary" onclick={() => (flow.phase = 'prejoin')}>
+						<Button variant="secondary" onclick={rejoin}>
 							{i18n.t.meeting.rejoin}
 						</Button>
 					{/if}

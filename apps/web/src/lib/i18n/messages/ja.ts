@@ -229,7 +229,8 @@ export const ja: Messages = {
 		guestOfferText:
 			'無料アカウントを作成すると、録音した声をそのまま使えて、自分のルームも持てます。',
 		guestSignUp: 'アカウントを作成',
-		guestNoThanks: '作成しない（声を削除）'
+		guestNoThanks: '作成しない（声を削除）',
+		guestDeclineFailed: '今は声を削除できませんでした。しばらくしてからもう一度お試しください。'
 	},
 	transcript: {
 		title: '文字起こし',

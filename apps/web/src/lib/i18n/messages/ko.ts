@@ -229,7 +229,8 @@ export const ko: Messages = {
 		guestOfferText:
 			'무료 계정을 만들면 방금 녹음한 목소리를 그대로 쓰고 나만의 방도 가질 수 있어요.',
 		guestSignUp: '계정 만들기',
-		guestNoThanks: '괜찮아요, 목소리 삭제'
+		guestNoThanks: '괜찮아요, 목소리 삭제',
+		guestDeclineFailed: '지금은 목소리를 삭제할 수 없어요. 잠시 후 다시 시도해 주세요.'
 	},
 	transcript: {
 		title: '스크립트',
