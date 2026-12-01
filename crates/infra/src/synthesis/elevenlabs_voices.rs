@@ -30,6 +30,10 @@ struct Created {
 #[derive(Deserialize)]
 struct VoiceList {
     voices: Vec<ListedVoice>,
+    #[serde(default)]
+    has_more: bool,
+    #[serde(default)]
+    next_page_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -39,7 +43,7 @@ struct ListedVoice {
 }
 
 /// Every clone (personal voice) is a name prefix away from being ours.
-const LIST_URL: &str = "https://api.elevenlabs.io/v2/voices?voice_type=personal&page_size=100";
+const LIST_URL: &str = "https://api.elevenlabs.io/v2/voices";
 
 fn extension(content_type: &str) -> &'static str {
     match content_type.split(';').next().unwrap_or_default() {
@@ -110,27 +114,46 @@ impl VoiceCloner for ElevenLabsVoiceCloner {
         }
     }
 
+    /// Every page of personal voices (the search narrows them; the prefix decides).
     async fn list_named(&self, prefix: &str) -> Result<Vec<NamedClone>, VoiceCloneError> {
         let failed = |error: &dyn std::fmt::Display| VoiceCloneError::Request(error.to_string());
-        let list: VoiceList = self
-            .http
-            .get(LIST_URL)
-            .header("xi-api-key", self.api_key.expose_secret())
-            .send()
-            .await
-            .map_err(|e| failed(&e))?
-            .json()
-            .await
-            .map_err(|e| failed(&e))?;
-        Ok(list
-            .voices
-            .into_iter()
-            .filter(|v| v.name.starts_with(prefix))
-            .map(|v| NamedClone {
-                voice: VoiceId(v.voice_id),
-                name: v.name,
-            })
-            .collect())
+        let mut ours = Vec::new();
+        let mut page_token: Option<String> = None;
+        loop {
+            let mut params = vec![
+                ("voice_type", "personal"),
+                ("page_size", "100"),
+                ("search", prefix),
+            ];
+            if let Some(token) = &page_token {
+                params.push(("next_page_token", token.as_str()));
+            }
+            let url = reqwest::Url::parse_with_params(LIST_URL, &params).map_err(|e| failed(&e))?;
+            let list: VoiceList = self
+                .http
+                .get(url)
+                .header("xi-api-key", self.api_key.expose_secret())
+                .send()
+                .await
+                .map_err(|e| failed(&e))?
+                .json()
+                .await
+                .map_err(|e| failed(&e))?;
+            ours.extend(
+                list.voices
+                    .into_iter()
+                    .filter(|v| v.name.starts_with(prefix))
+                    .map(|v| NamedClone {
+                        voice: VoiceId(v.voice_id),
+                        name: v.name,
+                    }),
+            );
+            match list.next_page_token.filter(|_| list.has_more) {
+                Some(token) => page_token = Some(token),
+                None => break,
+            }
+        }
+        Ok(ours)
     }
 
     async fn delete_all_named(&self, prefix: &str) -> Result<usize, VoiceCloneError> {
