@@ -231,7 +231,12 @@ export const fr: Messages = {
 		endedByMe: 'Vous avez mis fin à l’appel pour tous',
 		endedByHost: 'L’organisateur a mis fin à l’appel',
 		rejoin: 'Revenir',
-		home: 'Revenir à l’écran d’accueil'
+		home: 'Revenir à l’écran d’accueil',
+		guestOfferTitle: 'Vous avez aimé parler avec votre propre voix ?',
+		guestOfferText:
+			'Créez un compte gratuit pour garder la voix que vous venez d’enregistrer et avoir votre propre salle.',
+		guestSignUp: 'Créer mon compte',
+		guestNoThanks: 'Non merci, supprimer ma voix'
 	},
 	transcript: {
 		title: 'Transcription',

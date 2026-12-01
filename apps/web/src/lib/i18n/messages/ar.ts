@@ -227,7 +227,11 @@ export const ar: Messages = {
 		endedByMe: 'أنهيت المكالمة للجميع',
 		endedByHost: 'أنهى المضيف المكالمة',
 		rejoin: 'إعادة الانضمام',
-		home: 'العودة إلى الشاشة الرئيسية'
+		home: 'العودة إلى الشاشة الرئيسية',
+		guestOfferTitle: 'هل أعجبك التحدث بصوتك؟',
+		guestOfferText: 'أنشئ حسابًا مجانيًا لتحتفظ بالصوت الذي سجلته للتو وتحصل على غرفتك الخاصة.',
+		guestSignUp: 'إنشاء حسابي',
+		guestNoThanks: 'لا شكرًا، احذف صوتي'
 	},
 	transcript: {
 		title: 'النص المكتوب',

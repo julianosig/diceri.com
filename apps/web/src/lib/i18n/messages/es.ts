@@ -228,7 +228,12 @@ export const es: Messages = {
 		endedByMe: 'Finalizaste la llamada para todos',
 		endedByHost: 'El anfitrión finalizó la llamada',
 		rejoin: 'Volver a unirse',
-		home: 'Volver a la pantalla de inicio'
+		home: 'Volver a la pantalla de inicio',
+		guestOfferTitle: '¿Te gustó hablar con tu propia voz?',
+		guestOfferText:
+			'Crea una cuenta gratis para conservar la voz que acabas de grabar y tener tu propia sala.',
+		guestSignUp: 'Crear mi cuenta',
+		guestNoThanks: 'No, gracias: borrar mi voz'
 	},
 	transcript: {
 		title: 'Transcripción',

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { i18n } from '#lib/i18n/index.ts';
+	import { GuestOffer } from '#lib/features/account/index.ts';
 	import { onMount, type Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { House } from '@lucide/svelte';
@@ -25,9 +26,11 @@
 		header?: Snippet;
 		/** Called once the call itself starts (after pre-join or waiting). */
 		oncall?: () => void;
+		/** Joining as a guest (no account, ADR 0019): an account is offered after the call. */
+		guest?: boolean;
 	}
 
-	let { room, hostKey, meetingUrl, header, oncall }: Props = $props();
+	let { room, hostKey, meetingUrl, header, oncall, guest = false }: Props = $props();
 	// Every room API path uses the link code (never shown: it opens the room).
 	// svelte-ignore state_referenced_locally
 	const roomId = room.code;
@@ -116,6 +119,9 @@
 						{i18n.t.meeting.home}
 					</a>
 				</div>
+				{#if guest}
+					<GuestOffer />
+				{/if}
 				{#if flow.transcript}
 					<TranscriptView transcript={flow.transcript} />
 				{/if}

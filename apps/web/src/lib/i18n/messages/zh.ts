@@ -222,7 +222,11 @@ export const zh: Messages = {
 		endedByMe: '你已为所有人结束通话',
 		endedByHost: '主持人已结束通话',
 		rejoin: '重新加入',
-		home: '返回主屏幕'
+		home: '返回主屏幕',
+		guestOfferTitle: '喜欢用自己的声音交流吗？',
+		guestOfferText: '创建免费账户，即可保留刚刚录制的声音，并拥有自己的房间。',
+		guestSignUp: '创建我的账户',
+		guestNoThanks: '不用了，删除我的声音'
 	},
 	transcript: {
 		title: '文字记录',

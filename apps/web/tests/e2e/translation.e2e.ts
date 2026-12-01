@@ -40,9 +40,8 @@ async function fillProfile(person: Person): Promise<void> {
 	await person.page.getByLabel('Hear everyone in').selectOption(person.language);
 }
 
-/** `guest` signs up, opens `room` (the host's `/@username`) and is admitted by `host`. */
+/** `guest` opens `room` (the host's `/@username`), without an account, and is admitted. */
 async function admit(host: Page, room: string, guest: Person): Promise<void> {
-	await signUp(guest.page);
 	await guest.page.goto(room);
 	await fillProfile(guest);
 	await guest.page.getByRole('button', { name: 'Ask to join' }).click();
@@ -187,6 +186,8 @@ test('when the host ends the call everyone gets the transcript', async ({ baseUR
 		await expect(bobTranscript).toContainText(/contrato/i);
 		await expect(bobTranscript).toContainText(/contract/i);
 		await expect(bobTranscript.getByRole('button', { name: 'Download' })).toBeVisible();
+		// Bob came as a guest: keeping his voice takes an account, offered now.
+		await expect(bob.page.getByRole('link', { name: 'Create my account' })).toBeVisible();
 
 		await expect(
 			ana.page.getByRole('heading', { name: 'You ended the call for everyone' })

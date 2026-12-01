@@ -234,7 +234,12 @@ export const de: Messages = {
 		endedByMe: 'Du hast den Anruf für alle beendet',
 		endedByHost: 'Der Host hat den Anruf beendet',
 		rejoin: 'Erneut beitreten',
-		home: 'Zurück zum Startbildschirm'
+		home: 'Zurück zum Startbildschirm',
+		guestOfferTitle: 'Hat es Ihnen gefallen, mit Ihrer eigenen Stimme zu sprechen?',
+		guestOfferText:
+			'Erstellen Sie ein kostenloses Konto, um die gerade aufgenommene Stimme zu behalten und einen eigenen Raum zu bekommen.',
+		guestSignUp: 'Konto erstellen',
+		guestNoThanks: 'Nein danke, meine Stimme löschen'
 	},
 	transcript: {
 		title: 'Transkript',

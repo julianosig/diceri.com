@@ -224,7 +224,12 @@ export const ko: Messages = {
 		endedByMe: '모두의 통화를 종료했습니다',
 		endedByHost: '호스트가 통화를 종료했습니다',
 		rejoin: '다시 참여',
-		home: '홈 화면으로 돌아가기'
+		home: '홈 화면으로 돌아가기',
+		guestOfferTitle: '내 목소리로 대화해 보니 어떠셨나요?',
+		guestOfferText:
+			'무료 계정을 만들면 방금 녹음한 목소리를 그대로 쓰고 나만의 방도 가질 수 있어요.',
+		guestSignUp: '계정 만들기',
+		guestNoThanks: '괜찮아요, 목소리 삭제'
 	},
 	transcript: {
 		title: '스크립트',

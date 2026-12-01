@@ -227,7 +227,12 @@ export const pt: Messages = {
 		endedByMe: 'Você encerrou a chamada para todos',
 		endedByHost: 'A chamada foi encerrada por quem a criou',
 		rejoin: 'Participar de novo',
-		home: 'Voltar para a tela inicial'
+		home: 'Voltar para a tela inicial',
+		guestOfferTitle: 'Gostou de conversar na sua própria voz?',
+		guestOfferText:
+			'Crie uma conta grátis para manter a voz que você acabou de gravar e ter sua própria sala.',
+		guestSignUp: 'Criar minha conta',
+		guestNoThanks: 'Não, obrigado: apagar minha voz'
 	},
 	transcript: {
 		title: 'Transcrição',

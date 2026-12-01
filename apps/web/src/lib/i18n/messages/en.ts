@@ -230,7 +230,12 @@ export const en = {
 		endedByMe: 'You ended the call for everyone',
 		endedByHost: 'The host ended the call',
 		rejoin: 'Rejoin',
-		home: 'Return to home screen'
+		home: 'Return to home screen',
+		guestOfferTitle: 'Liked talking in your own voice?',
+		guestOfferText:
+			'Create a free account to keep the voice you just recorded and get your own room.',
+		guestSignUp: 'Create my account',
+		guestNoThanks: 'No thanks, delete my voice'
 	},
 	transcript: {
 		title: 'Transcript',

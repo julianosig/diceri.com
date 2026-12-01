@@ -232,7 +232,12 @@ export const it: Messages = {
 		endedByMe: 'Hai terminato la chiamata per tutti',
 		endedByHost: 'L’organizzatore ha terminato la chiamata',
 		rejoin: 'Partecipa di nuovo',
-		home: 'Torna alla schermata iniziale'
+		home: 'Torna alla schermata iniziale',
+		guestOfferTitle: 'Ti è piaciuto parlare con la tua voce?',
+		guestOfferText:
+			'Crea un account gratuito per conservare la voce che hai appena registrato e avere la tua stanza.',
+		guestSignUp: 'Crea il mio account',
+		guestNoThanks: 'No grazie, elimina la mia voce'
 	},
 	transcript: {
 		title: 'Trascrizione',

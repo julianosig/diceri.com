@@ -224,7 +224,12 @@ export const ja: Messages = {
 		endedByMe: '全員の通話を終了しました',
 		endedByHost: 'ホストが通話を終了しました',
 		rejoin: '再参加',
-		home: 'ホーム画面に戻る'
+		home: 'ホーム画面に戻る',
+		guestOfferTitle: '自分の声で話すのはいかがでしたか？',
+		guestOfferText:
+			'無料アカウントを作成すると、録音した声をそのまま使えて、自分のルームも持てます。',
+		guestSignUp: 'アカウントを作成',
+		guestNoThanks: '作成しない（声を削除）'
 	},
 	transcript: {
 		title: '文字起こし',
