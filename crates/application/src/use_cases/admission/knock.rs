@@ -4,6 +4,10 @@ use diceri_domain::{AccessKey, AccountId, JoinRequest, ParticipantProfile, Room,
 
 use super::{AdmissionError, AdmissionService, Knock, ensure_voice_belongs};
 
+/// The other guests of the caller's network, asked for at the moment the request is added:
+/// a list made earlier could miss one who arrived meanwhile.
+pub type NetworkPeers = Box<dyn Fn() -> Vec<AccountId> + Send>;
+
 impl AdmissionService {
     pub async fn knock(
         &self,
@@ -11,7 +15,8 @@ impl AdmissionService {
         account: &AccountId,
         profile: ParticipantProfile,
     ) -> Result<Knock, AdmissionError> {
-        self.knock_among(code, account, profile, Vec::new()).await
+        self.knock_among(code, account, profile, Box::new(Vec::new))
+            .await
     }
 
     /// `knock` for a guest whose network's other guests are `peers`: one network waits
@@ -21,7 +26,7 @@ impl AdmissionService {
         code: &RoomCode,
         account: &AccountId,
         profile: ParticipantProfile,
-        peers: Vec<AccountId>,
+        peers: NetworkPeers,
     ) -> Result<Knock, AdmissionError> {
         let room = self.load(code).await?;
         room.ensure_open()?;
@@ -33,7 +38,7 @@ impl AdmissionService {
         let request = JoinRequest::new(request_id, *account, profile, key.clone());
         let knock = move |room: &mut Room| {
             room.ensure_open()?;
-            room.knock_among(request, &peers)
+            room.knock_among(request, &peers())
         };
         self.rooms.modify(&room.id, Box::new(knock)).await?;
         Ok(Knock { request_id, key })

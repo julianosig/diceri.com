@@ -5,7 +5,7 @@ use std::env;
 use std::str::FromStr;
 
 use anyhow::Context as _;
-use diceri_application::use_cases::{Capacity, PlanCatalogue};
+use diceri_application::use_cases::{Capacity, GUEST_CALL_MS, PlanCatalogue};
 use diceri_domain::{PlanLimits, Room};
 
 /// `name` parsed as a number, or `default` when unset.
@@ -34,11 +34,16 @@ fn participants(prefix: &str, default: u8) -> anyhow::Result<u8> {
 
 /// One plan: `DICERI_<PLAN>_{CALL,DAILY,MONTHLY}_MINUTES` and `DICERI_<PLAN>_PRICE_CENTS`.
 fn plan(prefix: &str, defaults: PlanLimits) -> anyhow::Result<PlanLimits> {
+    let call_name = format!("DICERI_{prefix}_CALL_MINUTES");
+    let call_minutes: u32 = number(&call_name, defaults.call_minutes)?;
+    // A guest's visit (and voice) is kept this long into a call (ADR 0019).
+    let longest = GUEST_CALL_MS / 60_000;
+    anyhow::ensure!(
+        u64::from(call_minutes) < longest,
+        "{call_name} must be under {longest}"
+    );
     Ok(PlanLimits {
-        call_minutes: number(
-            &format!("DICERI_{prefix}_CALL_MINUTES"),
-            defaults.call_minutes,
-        )?,
+        call_minutes,
         daily_minutes: number(
             &format!("DICERI_{prefix}_DAILY_MINUTES"),
             defaults.daily_minutes,

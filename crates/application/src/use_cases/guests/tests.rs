@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use diceri_domain::{JoinRequest, ParticipantProfile, RequestId, Room};
+use diceri_domain::{JoinRequest, ParticipantProfile, RequestId, Room, RoomId};
 
 use super::*;
 use crate::test_support::{
@@ -60,14 +60,12 @@ async fn a_visit_never_ends_during_a_call() {
     assert_eq!(f.guests.authenticate(&key), Some(id));
 }
 
-#[tokio::test]
-async fn an_ended_visit_leaves_the_rooms_and_gets_no_credentials() {
-    let f = fixture();
+/// Opens a room and puts `guest`'s request (and a voice) in it, as asking to join does.
+async fn knock_in_a_room(f: &Fixture, guest: AccountId, key: AccessKey) -> RoomId {
     let room = room_service(f.rooms.clone())
         .open(&owner(), private_room(), 2)
         .await
         .unwrap();
-    let (guest, key) = f.guests.start(None).unwrap();
     let profile = ParticipantProfile {
         name: "Eve".parse().unwrap(),
         output_language: "en".parse().unwrap(),
@@ -79,14 +77,39 @@ async fn an_ended_visit_leaves_the_rooms_and_gets_no_credentials() {
         room.register_voice(guest, "voice".to_owned())
     };
     f.rooms.modify(&room.id, Box::new(knock)).await.unwrap();
+    room.id
+}
+
+#[tokio::test]
+async fn an_ended_visit_leaves_the_rooms_and_gets_no_credentials() {
+    let f = fixture();
+    let (guest, key) = f.guests.start(None).unwrap();
+    f.guests.note_knock(&guest);
+    let room = knock_in_a_room(&f, guest, key).await;
 
     f.guests.forget(&guest);
     assert!(!f.guests.admit_to_call(&guest));
     f.guests.sweep().await;
-    let room = f.rooms.find_by_id(&room.id).await.unwrap().unwrap();
+    let room = f.rooms.find_by_id(&room).await.unwrap().unwrap();
     assert!(!room.has_request_of(&guest));
     // Its voice slot is free again too.
     assert_eq!(room.voice_of(&guest), None);
+}
+
+#[tokio::test]
+async fn a_request_that_lands_after_cleanup_is_still_withdrawn() {
+    let f = fixture();
+    let (guest, key) = f.guests.start(None).unwrap();
+    // Ended without having been in any room: cleaned up without reading them.
+    f.guests.forget(&guest);
+    f.guests.sweep().await;
+    assert!(f.guests.lock().ending.is_empty());
+    // A request that was already past the door lands now; the handler notices and says so.
+    let room = knock_in_a_room(&f, guest, key).await;
+    f.guests.forget(&guest);
+    f.guests.sweep().await;
+    let room = f.rooms.find_by_id(&room).await.unwrap().unwrap();
+    assert!(!room.has_request_of(&guest));
 }
 
 #[tokio::test]

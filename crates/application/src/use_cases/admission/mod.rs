@@ -368,6 +368,8 @@ fn ensure_voice_belongs(
 mod knock;
 mod seats;
 
+pub use knock::NetworkPeers;
+
 #[cfg(test)]
 mod seat_tests;
 #[cfg(test)]

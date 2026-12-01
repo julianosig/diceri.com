@@ -15,10 +15,12 @@ mod voices;
 pub use accounts::{
     AccountError, AccountService, BetaSpots, Registration, SESSION_TTL_MS, SignedIn,
 };
-pub use admission::{AdmissionError, AdmissionService, JoinTicket, Knock, KnockOutcome};
+pub use admission::{
+    AdmissionError, AdmissionService, JoinTicket, Knock, KnockOutcome, NetworkPeers,
+};
 pub use calls::CallEventsService;
 pub use guests::{
-    GUEST_TTL_MS, GuestError, GuestService, MAX_GUEST_AUDIO_BYTES, MAX_GUESTS,
+    GUEST_CALL_MS, GUEST_TTL_MS, GuestError, GuestService, MAX_GUEST_AUDIO_BYTES, MAX_GUESTS,
     MAX_GUESTS_PER_NETWORK, MAX_RECORDINGS_PER_NETWORK_HOUR, MAX_RECORDINGS_PER_VISIT,
 };
 pub use metering::MeteringService;

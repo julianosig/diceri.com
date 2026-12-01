@@ -15,8 +15,9 @@ use crate::ports::{Clock, IdGenerator, RandomSource, RoomRepository};
 /// How long a visit lasts at least.
 pub const GUEST_TTL_MS: u64 = 6 * 60 * 60 * 1000;
 /// A guest given call credentials keeps their visit at least this long after: longer than
-/// any call a plan allows, so a visit never ends (with its voice) during a call.
-const IN_CALL_MS: u64 = 3 * 60 * 60 * 1000;
+/// any call a plan allows (checked when plans are configured), so a visit never ends (with
+/// its voice) during a call.
+pub const GUEST_CALL_MS: u64 = 3 * 60 * 60 * 1000;
 /// Guests at once, visiting or being cleaned up: bounds what visitors can take in memory.
 pub const MAX_GUESTS: usize = 10_000;
 /// Guests at once from one network: one network cannot take the places of everyone else,
@@ -51,6 +52,20 @@ struct Guest {
     audio_bytes: usize,
     /// Uploads under way, reserved until they are kept or refused (or the visit ends).
     reserved_bytes: usize,
+    /// Whether they recorded or asked to join: only then may rooms hold anything of theirs.
+    in_rooms: bool,
+}
+
+impl Guest {
+    /// What is left of this visit once it ends.
+    fn ended(&self, leftover: Leftover) -> Ending {
+        Ending {
+            leftover,
+            network: self.network,
+            audio_bytes: self.audio_bytes + self.reserved_bytes,
+            in_rooms: self.in_rooms,
+        }
+    }
 }
 
 /// What an ended visit still needs done.
@@ -66,6 +81,7 @@ struct Ending {
     leftover: Leftover,
     network: Option<NetworkId>,
     audio_bytes: usize,
+    in_rooms: bool,
 }
 
 #[derive(Default)]
@@ -142,6 +158,7 @@ impl GuestService {
             recordings: 0,
             audio_bytes: 0,
             reserved_bytes: 0,
+            in_rooms: false,
         };
         visits.live.insert(id, guest);
         Ok((id, key))
@@ -259,8 +276,19 @@ impl GuestService {
         if let Some(visit) = visits.live.get_mut(guest) {
             visit.recordings += 1;
             visit.reserved_bytes += bytes;
+            visit.in_rooms = true;
         }
         Ok(())
+    }
+
+    /// `guest` is about to ask to join a room: from now on a room may hold their request.
+    pub fn note_knock(&self, guest: &AccountId) {
+        let mut visits = self.lock();
+        if let Some(visit) = visits.live.get_mut(guest) {
+            visit.in_rooms = true;
+        } else if let Some(ending) = visits.ending.get_mut(guest) {
+            ending.in_rooms = true;
+        }
     }
 
     /// `guest`'s upload of `bytes` was kept: its reservation goes, and the visit is charged
@@ -304,21 +332,17 @@ impl GuestService {
             // Already ending: what it was ended for stands (a late request never turns a
             // sign-up's hand-over into a deletion).
             if let Some(visit) = visits.live.remove(guest) {
-                let ending = Ending {
-                    leftover,
-                    network: visit.network,
-                    audio_bytes: visit.audio_bytes + visit.reserved_bytes,
-                };
-                visits.ending.insert(*guest, ending);
-            } else if !visits.ending.contains_key(guest) {
-                // Already cleaned up, yet something of it landed since (a recording that
-                // finished late): cleaned up once more.
-                let ending = Ending {
+                visits.ending.insert(*guest, visit.ended(leftover));
+            } else {
+                // Ended already (cleaned up or not), yet something of it landed since (a
+                // recording or request that finished late): its rooms are looked at again.
+                let late = Ending {
                     leftover: Leftover::Forget,
                     network: None,
                     audio_bytes: 0,
+                    in_rooms: true,
                 };
-                visits.ending.insert(*guest, ending);
+                visits.ending.entry(*guest).or_insert(late).in_rooms = true;
             }
         }
         let (this, guest) = (self.clone(), *guest);
@@ -354,7 +378,7 @@ impl Visits {
 
 fn expired(guest: &Guest, now_ms: u64) -> bool {
     now_ms.saturating_sub(guest.started_at_ms) >= GUEST_TTL_MS
-        && now_ms.saturating_sub(guest.in_call_at_ms) >= IN_CALL_MS
+        && now_ms.saturating_sub(guest.in_call_at_ms) >= GUEST_CALL_MS
 }
 
 mod cleanup;

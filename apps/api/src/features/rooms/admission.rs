@@ -12,7 +12,7 @@ use super::dto::{
     JoinResponse, KnockResponse, OutcomeResponse, PendingRequestResponse, ProfileRequest,
 };
 use super::handlers::{parse_request_id, parse_room_code};
-use diceri_application::use_cases::KnockOutcome;
+use diceri_application::use_cases::{KnockOutcome, NetworkPeers};
 use diceri_domain::RequestStatus;
 
 use crate::features::{Caller, CurrentAccount};
@@ -62,11 +62,14 @@ pub(crate) async fn knock(
     Json(body): Json<ProfileRequest>,
 ) -> Result<(StatusCode, Json<KnockResponse>), ApiError> {
     require_voice(&state, &body)?;
-    // A network's guests wait with only a few requests per room (ADR 0019).
-    let peers = if caller.is_guest {
-        state.guests.network_peers(&caller.id)
+    // A network's guests wait with only a few requests per room (ADR 0019), counted as the
+    // request is added.
+    let peers: NetworkPeers = if caller.is_guest {
+        state.guests.note_knock(&caller.id);
+        let (guests, guest) = (state.guests.clone(), caller.id);
+        Box::new(move || guests.network_peers(&guest))
     } else {
-        Vec::new()
+        Box::new(Vec::new)
     };
     let knock = state
         .admission
@@ -126,13 +129,15 @@ pub(crate) async fn outcome(
     // Checked again: a guest may have ended their visit (and their request been withdrawn)
     // while the call was being prepared. Only now, with credentials in hand, does a guest's
     // visit last for the call: a refused attempt never prolongs it.
+    // The visit first, the request after: a visit cleaned up in between is no longer known as
+    // a guest's, but its request is gone by then.
+    if !state.guests.admit_to_call(&caller) {
+        return Err(ApiError::Forbidden);
+    }
     state
         .admission
         .request_status(&code, &request_id, &key)
         .await?;
-    if !state.guests.admit_to_call(&caller) {
-        return Err(ApiError::Forbidden);
-    }
     Ok(Json(outcome.into()))
 }
 

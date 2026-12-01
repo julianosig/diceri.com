@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering;
 use diceri_domain::{AccountId, Room};
 use futures_util::future::join_all;
 
-use super::{Ending, GuestService, Leftover, expired};
+use super::{GuestService, Leftover, expired};
 use crate::use_cases::VoiceError;
 
 /// How often the provider's guest clones are compared with the visits.
@@ -35,12 +35,7 @@ impl GuestService {
                 .collect();
             for id in ran_out {
                 if let Some(visit) = visits.live.remove(&id) {
-                    let ending = Ending {
-                        leftover: Leftover::Forget,
-                        network: visit.network,
-                        audio_bytes: visit.audio_bytes + visit.reserved_bytes,
-                    };
-                    visits.ending.insert(id, ending);
+                    visits.ending.insert(id, visit.ended(Leftover::Forget));
                 }
             }
             // Only the last hour of recordings is ever looked at.
@@ -105,12 +100,18 @@ impl GuestService {
     }
 
     /// Rooms first (its requests go, so no more credentials), then the voice (waiting for any
-    /// recording still finishing), then rooms again, for a voice registered meanwhile.
+    /// recording still finishing), then rooms again, for a voice registered meanwhile. A
+    /// visit that never recorded nor asked to join left nothing in rooms: they are not read.
     async fn clean_up_alone(&self, guest: AccountId) {
-        let Some(leftover) = self.lock().ending.get(&guest).map(|ending| ending.leftover) else {
+        let looked = self
+            .lock()
+            .ending
+            .get(&guest)
+            .map(|e| (e.leftover, e.in_rooms));
+        let Some((leftover, in_rooms)) = looked else {
             return;
         };
-        if let Err(error) = self.leave_rooms(guest).await {
+        if in_rooms && let Err(error) = self.leave_rooms(guest).await {
             return warn_failed(Some(&guest), &error);
         }
         if let Some(voices) = &self.voices {
@@ -126,10 +127,19 @@ impl GuestService {
                 return warn_failed(Some(&guest), &error);
             }
         }
-        if let Err(error) = self.leave_rooms(guest).await {
+        if in_rooms && let Err(error) = self.leave_rooms(guest).await {
             return warn_failed(Some(&guest), &error);
         }
-        self.lock().ending.remove(&guest);
+        // Done, unless something of it reached a room meanwhile (a late request): then the
+        // next sweep takes it out.
+        let mut visits = self.lock();
+        if visits
+            .ending
+            .get(&guest)
+            .is_some_and(|e| e.in_rooms == in_rooms)
+        {
+            visits.ending.remove(&guest);
+        }
     }
 
     fn set_leftover(&self, guest: AccountId, leftover: Leftover) {

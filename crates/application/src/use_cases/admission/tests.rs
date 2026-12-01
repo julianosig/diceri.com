@@ -353,3 +353,36 @@ async fn in_an_open_room_people_get_in_without_waiting() {
         .unwrap();
     assert!(matches!(outcome, KnockOutcome::Admitted(_)));
 }
+
+#[tokio::test]
+async fn a_networks_guests_are_counted_as_the_request_is_added() {
+    let f = fixture(true);
+    let room = f.rooms.open(&owner(), private_room(), 2).await.unwrap();
+    let guests: Vec<AccountId> = (0..4).map(|n| AccountId::from_parts(8, [n; 10])).collect();
+    for guest in &guests[..3] {
+        let peers = guests.clone();
+        f.admission
+            .knock_among(
+                &room.code,
+                guest,
+                name("Eve"),
+                Box::new(move || peers.clone()),
+            )
+            .await
+            .unwrap();
+    }
+    let peers = guests.clone();
+    let fourth = f
+        .admission
+        .knock_among(
+            &room.code,
+            &guests[3],
+            name("Eve"),
+            Box::new(move || peers.clone()),
+        )
+        .await;
+    assert!(matches!(
+        fourth,
+        Err(AdmissionError::Rule(RoomRuleError::TooManyPending))
+    ));
+}
