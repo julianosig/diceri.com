@@ -182,29 +182,6 @@ impl AdmissionService {
         self.ensure_still_open(&room.id).await?;
         Ok(ticket)
     }
-
-    pub async fn knock(
-        &self,
-        code: &RoomCode,
-        account: &AccountId,
-        profile: ParticipantProfile,
-    ) -> Result<Knock, AdmissionError> {
-        let room = self.load(code).await?;
-        room.ensure_open()?;
-        ensure_voice_belongs(&room, account, &profile)?;
-        // Said before waiting for the host, not after being let in.
-        self.ensure_space(&room, account).await?;
-        let request_id = self.ids.request_id();
-        let key = AccessKey::from_random_bytes(self.random.random_128());
-        let request = JoinRequest::new(request_id, *account, profile, key.clone());
-        let knock = move |room: &mut Room| {
-            room.ensure_open()?;
-            room.knock(request)
-        };
-        self.rooms.modify(&room.id, Box::new(knock)).await?;
-        Ok(Knock { request_id, key })
-    }
-
     pub async fn pending(
         &self,
         code: &RoomCode,
@@ -388,6 +365,7 @@ fn ensure_voice_belongs(
     }
 }
 
+mod knock;
 mod seats;
 
 #[cfg(test)]
