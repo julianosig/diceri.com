@@ -23,6 +23,8 @@ pub const MAX_GUESTS: usize = 10_000;
 /// Guests at once from one network (when networks are known): one network cannot take the
 /// places of everyone else, or fill a room's voices and requests alone.
 pub const MAX_GUESTS_PER_NETWORK: usize = 5;
+/// Voices a guest may record in one visit: each costs speech recognition and a clone.
+pub const MAX_RECORDINGS_PER_VISIT: u32 = 5;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum GuestError {
@@ -30,6 +32,8 @@ pub enum GuestError {
     Full,
     #[error("too many guests from this network right now")]
     NetworkFull,
+    #[error("too many recordings in this visit")]
+    TooManyRecordings,
 }
 
 struct Guest {
@@ -38,6 +42,7 @@ struct Guest {
     started_at_ms: u64,
     /// When they were last given call credentials (Unix ms).
     in_call_at_ms: u64,
+    recordings: u32,
 }
 
 /// A visit that ended: remembered for a visit's length, so its call credentials stop
@@ -95,7 +100,13 @@ impl GuestService {
     pub fn start(&self, network: Option<NetworkId>) -> Result<(AccountId, AccessKey), GuestError> {
         let now = self.clock.now_ms();
         let mut visits = self.lock();
-        if visits.live.len() >= MAX_GUESTS {
+        // Voices still to be deleted count too: memory stays bounded while deletions fail.
+        let cleaning = visits
+            .ended
+            .values()
+            .filter(|ended| ended.voice_left)
+            .count();
+        if visits.live.len() + cleaning >= MAX_GUESTS {
             return Err(GuestError::Full);
         }
         if let Some(network) = network {
@@ -115,6 +126,7 @@ impl GuestService {
             network,
             started_at_ms: now,
             in_call_at_ms: 0,
+            recordings: 0,
         };
         visits.live.insert(id, guest);
         Ok((id, key))
@@ -146,6 +158,20 @@ impl GuestService {
         self.lock().ended.contains_key(id)
     }
 
+    /// `guest` is about to record a voice: refused past `MAX_RECORDINGS_PER_VISIT`.
+    pub fn note_recording(&self, guest: &AccountId) -> Result<(), GuestError> {
+        let mut visits = self.lock();
+        let visit = visits
+            .live
+            .get_mut(guest)
+            .ok_or(GuestError::TooManyRecordings)?;
+        if visit.recordings >= MAX_RECORDINGS_PER_VISIT {
+            return Err(GuestError::TooManyRecordings);
+        }
+        visit.recordings += 1;
+        Ok(())
+    }
+
     /// `guest` was given call credentials: their visit lasts at least the length of a call.
     pub fn in_call(&self, guest: &AccountId) {
         let now = self.clock.now_ms();
@@ -161,12 +187,14 @@ impl GuestService {
         guest: &AccountId,
         account: &AccountId,
     ) -> Result<(), VoiceError> {
-        self.end(guest);
-        let Some(voices) = &self.voices else {
-            return Ok(());
+        // Ended, but its voice not yet up for deletion: the sweep must not drop the
+        // recording before it is handed over.
+        self.end_keeping_voice(guest);
+        let handed = match &self.voices {
+            Some(voices) => voices.hand_over(guest, account).await,
+            None => Ok(()),
         };
-        // The recording first: deleting the guest's voice drops it.
-        let handed = voices.hand_over(guest, account).await;
+        self.mark_voice_left(guest);
         let cleaned = self.clean_voice(guest).await;
         handed.and(cleaned)
     }
@@ -194,7 +222,7 @@ impl GuestService {
             .map(|(id, _)| *id)
             .collect();
         for guest in &expired_now {
-            self.end(guest);
+            self.end_if_expired(guest, now);
         }
         let left: Vec<AccountId> = {
             let mut visits = self.lock();
@@ -221,16 +249,37 @@ impl GuestService {
 
     /// The visit stops authenticating at once; its voice is still to be deleted.
     fn end(&self, guest: &AccountId) {
+        self.end_keeping_voice(guest);
+        self.mark_voice_left(guest);
+    }
+
+    /// Ends the visit if it is still past its time (it may have joined a call since).
+    fn end_if_expired(&self, guest: &AccountId, now_ms: u64) {
+        let still_expired = self
+            .lock()
+            .live
+            .get(guest)
+            .is_some_and(|visit| expired(visit, now_ms));
+        if still_expired {
+            self.end(guest);
+        }
+    }
+
+    fn end_keeping_voice(&self, guest: &AccountId) {
         let now = self.clock.now_ms();
         let mut visits = self.lock();
         visits.live.remove(guest);
-        visits.ended.insert(
-            *guest,
-            Ended {
-                at_ms: now,
-                voice_left: true,
-            },
-        );
+        let ended = Ended {
+            at_ms: now,
+            voice_left: false,
+        };
+        visits.ended.insert(*guest, ended);
+    }
+
+    fn mark_voice_left(&self, guest: &AccountId) {
+        if let Some(ended) = self.lock().ended.get_mut(guest) {
+            ended.voice_left = true;
+        }
     }
 
     /// Deletes `guest`'s voice; on failure it stays marked for the next sweep.

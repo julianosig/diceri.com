@@ -367,3 +367,29 @@ async fn a_guest_who_declines_is_forgotten() {
     let room = rooms.find_by_code(&room_id).await.unwrap().unwrap();
     assert_eq!(room.voice_of(&guest), None);
 }
+
+#[tokio::test]
+async fn a_recording_the_account_already_has_is_kept() {
+    let (service, _, room_id) = setup().await;
+    let (service, accounts, _) = with_both_stores(service);
+    let (guest, ana) = (
+        AccountId::from_parts(7, [7; 10]),
+        AccountId::from_parts(1, [1; 10]),
+    );
+    service
+        .record_for(&room_id, &ana, recording(true))
+        .await
+        .unwrap();
+    let own = accounts.find(&ana).await.unwrap().unwrap();
+    let longer = VoiceSample {
+        bytes: wav(&tone(4_000, true)),
+        content_type: "audio/wav".to_owned(),
+    };
+    service
+        .for_guests()
+        .record_for(&room_id, &guest, longer)
+        .await
+        .unwrap();
+    service.hand_over(&guest, &ana).await.unwrap();
+    assert_eq!(accounts.find(&ana).await.unwrap().unwrap().bytes, own.bytes);
+}

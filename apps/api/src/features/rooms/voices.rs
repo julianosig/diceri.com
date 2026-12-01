@@ -38,6 +38,13 @@ pub(crate) async fn record_voice(
     body: Bytes,
 ) -> Result<(StatusCode, Json<VoiceResponse>), ApiError> {
     let voices = voice_service(&state, caller)?;
+    // Each recording costs speech recognition and a clone: a visit records only a few.
+    if caller.is_guest {
+        state
+            .guests
+            .note_recording(&caller.id)
+            .map_err(|error| ApiError::TooManyRequests(error.to_string()))?;
+    }
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())

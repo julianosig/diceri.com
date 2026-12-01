@@ -35,16 +35,10 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let state = AppState::from_config(&config).await?;
-    // Guests do not outlive the API (ADR 0019): clones of an earlier run's guests go.
-    if let Some(voices) = state.voices.clone() {
-        tokio::spawn(async move {
-            match voices.delete_guest_clones().await {
-                Ok(deleted) => {
-                    tracing::info!(deleted, "guest voice clones of an earlier run deleted");
-                }
-                Err(error) => tracing::warn!(%error, "guest voice clones not deleted"),
-            }
-        });
+    // Guests do not outlive the API (ADR 0019): clones of an earlier run's guests go, before
+    // any new guest can record one.
+    if let Some(voices) = &state.voices {
+        delete_earlier_guest_clones(voices).await;
     }
     // The call meter runs beside the server and stops with it (tracked, not detached).
     let (stop_meter, meter_stops) = tokio::sync::watch::channel(false);
@@ -65,4 +59,23 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::info!("diceri-api stopped");
     Ok(())
+}
+
+/// How long startup waits for the provider to delete an earlier run's guest clones.
+const STARTUP_SWEEP: std::time::Duration = std::time::Duration::from_secs(30);
+
+async fn delete_earlier_guest_clones(voices: &diceri_application::use_cases::VoiceService) {
+    match tokio::time::timeout(STARTUP_SWEEP, voices.delete_guest_clones()).await {
+        Ok(Ok(deleted)) => log_guest_clones_deleted(deleted),
+        Ok(Err(error)) => warn_guest_clones_left(&error.to_string()),
+        Err(_) => warn_guest_clones_left("the provider took too long"),
+    }
+}
+
+fn log_guest_clones_deleted(deleted: usize) {
+    tracing::info!(deleted, "guest voice clones of an earlier run deleted");
+}
+
+fn warn_guest_clones_left(reason: &str) {
+    tracing::warn!(reason, "guest voice clones of an earlier run not deleted");
 }

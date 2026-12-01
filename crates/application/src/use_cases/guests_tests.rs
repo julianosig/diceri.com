@@ -79,3 +79,16 @@ fn only_so_many_guests_at_once() {
     }
     assert_eq!(guests.start(None).unwrap_err(), GuestError::Full);
 }
+
+#[test]
+fn a_visit_records_only_a_few_voices() {
+    let (guests, _) = guests();
+    let (id, _) = guests.start(None).unwrap();
+    for _ in 0..MAX_RECORDINGS_PER_VISIT {
+        guests.note_recording(&id).unwrap();
+    }
+    assert_eq!(
+        guests.note_recording(&id).unwrap_err(),
+        GuestError::TooManyRecordings
+    );
+}

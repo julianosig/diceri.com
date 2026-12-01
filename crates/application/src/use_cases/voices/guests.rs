@@ -41,10 +41,13 @@ impl VoiceService {
         guest: &AccountId,
         account: &AccountId,
     ) -> Result<(), VoiceError> {
-        // After any recording of the guest still finishing (same lock).
-        let _turn = self.locks.lock(guest).await;
+        // After any recording of the guest or of the account still finishing; a recording
+        // the account already has (made from another tab meanwhile) is kept.
+        let _guest_turn = self.locks.lock(guest).await;
+        let _account_turn = self.locks.lock(account).await;
         if let (Some((guest_samples, _)), Some((samples, clock))) =
             (&self.guest_samples, &self.samples)
+            && !samples.has(account).await?
             && let Some(sample) = guest_samples.find(guest).await?
         {
             samples.save(account, &sample, clock.now_ms()).await?;
@@ -53,19 +56,24 @@ impl VoiceService {
     }
 
     /// Deletes a guest's clone at the provider, drops their recording, and takes their voice
-    /// out of the rooms still open (its place is free again).
+    /// and waiting requests out of the rooms still open (their places are free again).
     pub async fn forget_guest(&self, guest: &AccountId) -> Result<(), VoiceError> {
         self.for_guests().delete_saved(guest).await?;
         let guest = *guest;
         for room in self.rooms.live_rooms().await? {
-            let Some(voice) = room.voice_of(&guest).map(str::to_owned) else {
+            let voice = room.voice_of(&guest).map(str::to_owned);
+            let waiting = room.pending().any(|request| request.account == guest);
+            if voice.is_none() && !waiting {
                 continue;
-            };
-            let unregister = move |room: &mut Room| {
-                room.unregister_voice(&guest, &voice);
+            }
+            let leave = move |room: &mut Room| {
+                if let Some(voice) = &voice {
+                    room.unregister_voice(&guest, voice);
+                }
+                room.withdraw_requests_of(&guest);
                 Ok(())
             };
-            self.rooms.modify(&room.id, Box::new(unregister)).await?;
+            self.rooms.modify(&room.id, Box::new(leave)).await?;
         }
         Ok(())
     }

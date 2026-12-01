@@ -4,7 +4,7 @@
 //! | Method | Path | Auth |
 //! | --- | --- | --- |
 //! | POST | `/guests` | — (starts a visit; reuses a valid one) |
-//! | DELETE | `/guests/me` | guest cookie ("no thanks": forgets the visit and its voice) |
+//! | DELETE | `/guests/me` | guest cookie ("no thanks": ends the visit; its voice is deleted) |
 
 use std::net::SocketAddr;
 
@@ -20,15 +20,28 @@ use diceri_domain::{AccessKey, AccountId};
 use super::session::{cookie_key, key_from_cookies};
 use crate::{ApiError, AppState};
 
+/// Over HTTPS the cookie is `__Host-`: only this exact host can set it, so another subdomain
+/// can never plant a visit of its own in a guest's browser.
+const SECURE_COOKIE_NAME: &str = "__Host-diceri_guest";
 const COOKIE_NAME: &str = "diceri_guest";
+/// The server decides when a visit ends (later during a call, ADR 0019); the cookie only
+/// has to outlast it.
+const COOKIE_MAX_AGE_SECONDS: u64 = GUEST_TTL_MS / 1000 * 3 / 2;
+
+fn cookie_name(secure: bool) -> &'static str {
+    if secure {
+        SECURE_COOKIE_NAME
+    } else {
+        COOKIE_NAME
+    }
+}
 
 /// `Set-Cookie` holding a guest's key (`Some`) or clearing it (`None`).
 pub(crate) fn guest_cookie(key: Option<&AccessKey>, secure: bool) -> (HeaderName, HeaderValue) {
-    let (value, max_age) = key.map_or(("", 0), |key| (key.expose(), GUEST_TTL_MS / 1000));
-    let secure = if secure { "; Secure" } else { "" };
-    let cookie = format!(
-        "{COOKIE_NAME}={value}; Path=/api; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}"
-    );
+    let (value, max_age) = key.map_or(("", 0), |key| (key.expose(), COOKIE_MAX_AGE_SECONDS));
+    let (name, secure) = (cookie_name(secure), if secure { "; Secure" } else { "" });
+    let cookie =
+        format!("{name}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}");
     // Keys are base62, so the cookie is always a valid header value.
     let header = HeaderValue::from_str(&cookie).unwrap_or(HeaderValue::from_static(""));
     (SET_COOKIE, header)
@@ -38,7 +51,7 @@ pub(crate) fn guest_cookie(key: Option<&AccessKey>, secure: bool) -> (HeaderName
 pub(crate) fn guest_of(headers: &HeaderMap, state: &AppState) -> Option<AccountId> {
     state
         .guests
-        .authenticate(&cookie_key(headers, COOKIE_NAME)?)
+        .authenticate(&cookie_key(headers, cookie_name(state.secure_cookies))?)
 }
 
 /// Starts a visit, or keeps the one this browser already has.
@@ -60,7 +73,9 @@ pub(crate) async fn start(
         .map(|network| network.id);
     let (guest, key) = state.guests.start(network).map_err(|error| match error {
         GuestError::Full => ApiError::Unavailable("too many guests right now; try again soon"),
-        GuestError::NetworkFull => ApiError::TooManyRequests(error.to_string()),
+        GuestError::NetworkFull | GuestError::TooManyRecordings => {
+            ApiError::TooManyRequests(error.to_string())
+        }
     })?;
     tracing::info!(guest_id = %guest, "guest visit started");
     let cookie = guest_cookie(Some(&key), state.secure_cookies);
@@ -68,18 +83,13 @@ pub(crate) async fn start(
 }
 
 /// "No thanks": the visit ends and the guest's voice is deleted.
-pub(crate) async fn forget(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> Result<impl IntoResponse, ApiError> {
-    if let Some(guest) = guest_of(&headers, &state) {
-        state.guests.forget(&guest).await?;
-        tracing::info!(guest_id = %guest, "guest visit ended");
-    }
-    Ok((
+pub(crate) async fn forget(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
+    // Ended at once; deleting the voice is retried each minute until it succeeds, so the
+    // answer is the same either way.
+    (
         StatusCode::NO_CONTENT,
-        [guest_cookie(None, state.secure_cookies)],
-    ))
+        end_visit(&state, &headers, None).await,
+    )
 }
 
 /// Ends the request's guest visit, if any, as its guest signs up (`account`: their voice
@@ -90,7 +100,7 @@ pub(crate) async fn end_visit(
     headers: &HeaderMap,
     account: Option<&AccountId>,
 ) -> AppendHeaders<Vec<(HeaderName, HeaderValue)>> {
-    if cookie_key(headers, COOKIE_NAME).is_none() {
+    if cookie_key(headers, cookie_name(state.secure_cookies)).is_none() {
         return AppendHeaders(Vec::new());
     }
     if let Some(guest) = guest_of(headers, state) {
