@@ -294,3 +294,76 @@ async fn an_accounts_clone_is_made_once_and_reused_in_every_call() {
     assert_ne!(again, recorded);
     assert_eq!(service.clone_saved(&room_id, &ana).await.unwrap(), again);
 }
+
+/// A service keeping accounts' and guests' recordings, each in its own store.
+fn with_both_stores(service: VoiceService) -> (VoiceService, Arc<Samples>, Arc<Samples>) {
+    let clock = || {
+        Arc::new(crate::test_support::FakeClock(
+            std::sync::atomic::AtomicU64::new(5),
+        ))
+    };
+    let (accounts, guests) = (Arc::new(Samples::default()), Arc::new(Samples::default()));
+    let service = service
+        .with_samples(accounts.clone(), clock())
+        .with_guest_samples(guests.clone(), clock());
+    (service, accounts, guests)
+}
+
+#[tokio::test]
+async fn a_guests_voice_is_kept_apart_and_reused_for_the_visit() {
+    let (service, _, room_id) = setup().await;
+    let (service, accounts, guests) = with_both_stores(service);
+    let guest = AccountId::from_parts(7, [7; 10]);
+    let voice = service
+        .for_guests()
+        .record_for(&room_id, &guest, recording(true))
+        .await
+        .unwrap();
+    // Named like a call's clone, so a forgotten one is swept as an orphan.
+    assert!(
+        voice
+            .0
+            .starts_with(&format!("{}guest-", clone_name_prefix("test")))
+    );
+    assert!(guests.has(&guest).await.unwrap());
+    assert!(!accounts.has(&guest).await.unwrap());
+    // A reload reuses it.
+    let again = service.for_guests().clone_saved(&room_id, &guest).await;
+    assert_eq!(again.unwrap(), voice);
+}
+
+#[tokio::test]
+async fn signing_up_hands_the_guests_recording_to_the_account() {
+    let (service, _, room_id) = setup().await;
+    let (service, accounts, guests) = with_both_stores(service);
+    let (guest, ana) = (
+        AccountId::from_parts(7, [7; 10]),
+        AccountId::from_parts(1, [1; 10]),
+    );
+    service
+        .for_guests()
+        .record_for(&room_id, &guest, recording(true))
+        .await
+        .unwrap();
+    service.hand_over(&guest, &ana).await.unwrap();
+    assert!(accounts.has(&ana).await.unwrap());
+    assert!(!guests.has(&guest).await.unwrap());
+    // The account's own clone is made from it in its next call.
+    let voice = service.clone_saved(&room_id, &ana).await.unwrap();
+    assert!(voice.0.starts_with(&account_clone_prefix("test")));
+}
+
+#[tokio::test]
+async fn a_guest_who_declines_is_forgotten() {
+    let (service, _, room_id) = setup().await;
+    let (service, accounts, guests) = with_both_stores(service);
+    let guest = AccountId::from_parts(7, [7; 10]);
+    service
+        .for_guests()
+        .record_for(&room_id, &guest, recording(true))
+        .await
+        .unwrap();
+    service.forget_guest(&guest).await.unwrap();
+    assert!(!guests.has(&guest).await.unwrap());
+    assert!(!accounts.has(&guest).await.unwrap());
+}

@@ -75,6 +75,8 @@ pub struct VoiceService {
     account_prefix: String,
     /// Where each account's recording is kept (ADR 0015); `None`: not kept.
     samples: Option<(Arc<dyn VoiceSampleStore>, Arc<dyn Clock>)>,
+    /// Where guests' recordings are kept for their visit (ADR 0019, in memory).
+    guest_samples: Option<(Arc<dyn VoiceSampleStore>, Arc<dyn Clock>)>,
     /// One voice operation at a time per account: a recording finishing while "Delete my
     /// voice" runs (another tab) must not leave a clone nobody tracks.
     locks: Arc<AccountLocks>,
@@ -103,6 +105,7 @@ impl VoiceService {
             name_prefix: clone_name_prefix(deployment),
             account_prefix: account_clone_prefix(deployment),
             samples: None,
+            guest_samples: None,
             locks: Arc::default(),
         }
     }
@@ -362,6 +365,7 @@ fn warn_not_kept(error: &VoiceSampleStoreError, account: &AccountId) {
 }
 
 mod checks;
+mod guests;
 mod lifecycle;
 
 use lifecycle::{AccountLocks, discard_with_retries, to_completion};

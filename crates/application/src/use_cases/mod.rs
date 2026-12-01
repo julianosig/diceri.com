@@ -3,6 +3,7 @@
 mod accounts;
 mod admission;
 mod calls;
+mod guests;
 mod metering;
 mod plan_limits;
 mod presence;
@@ -16,6 +17,7 @@ pub use accounts::{
 };
 pub use admission::{AdmissionError, AdmissionService, JoinTicket, Knock, KnockOutcome};
 pub use calls::CallEventsService;
+pub use guests::{GUEST_TTL_MS, GuestError, GuestService, MAX_GUESTS};
 pub use metering::MeteringService;
 pub use plan_limits::{Allowance, Capacity, LimitError, PlanCatalogue};
 pub use presence::{PresenceService, PresenceSnapshot, RANKING_SIZE, RankedRoom};
