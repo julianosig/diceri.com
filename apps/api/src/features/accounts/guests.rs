@@ -103,14 +103,13 @@ pub(crate) async fn end_visit(
     if cookie_key(headers, cookie_name(state.secure_cookies)).is_none() {
         return AppendHeaders(Vec::new());
     }
+    // Ended at once; what it leaves behind is cleaned up in the background (ADR 0019).
     if let Some(guest) = guest_of(headers, state) {
-        let ended = match account {
-            Some(account) => state.guests.hand_over(&guest, account).await,
-            None => state.guests.forget(&guest).await,
-        };
-        if let Err(error) = ended {
-            tracing::warn!(%error, guest_id = %guest, "guest's voice not handed over or deleted");
+        match account {
+            Some(account) => state.guests.hand_over(&guest, account),
+            None => state.guests.forget(&guest),
         }
+        tracing::info!(guest_id = %guest, "guest visit ended");
     }
     AppendHeaders(vec![guest_cookie(None, state.secure_cookies)])
 }

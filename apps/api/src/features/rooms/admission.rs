@@ -66,6 +66,11 @@ pub(crate) async fn knock(
         .admission
         .knock(&parse_room_code(&code)?, &caller.id, body.profile()?)
         .await?;
+    // A visit that ended while this was answered: its request must not stay behind.
+    if caller.is_guest && !state.guests.is_live(&caller.id) {
+        state.guests.forget(&caller.id);
+        return Err(ApiError::Unauthorized);
+    }
     tracing::info!(request_id = %knock.request_id, "guest asked to join");
     Ok((StatusCode::CREATED, Json(knock.into())))
 }
@@ -103,10 +108,9 @@ pub(crate) async fn outcome(
     }
     // A guest whose visit ended (declined, signed up, ran out) gets no more credentials; one
     // still visiting keeps their visit for the call (ADR 0019).
-    if state.guests.has_ended(&caller) {
+    if !state.guests.admit_to_call(&caller) {
         return Err(ApiError::Forbidden);
     }
-    state.guests.in_call(&caller);
     state
         .metering
         .admit_owner_of(&state.rooms.get(&code).await?)

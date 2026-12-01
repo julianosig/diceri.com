@@ -37,9 +37,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState::from_config(&config).await?;
     // Guests do not outlive the API (ADR 0019): clones of an earlier run's guests go, before
     // any new guest can record one.
-    if let Some(voices) = &state.voices {
-        delete_earlier_guest_clones(voices).await;
-    }
+    delete_earlier_guest_clones(&state.guests).await;
     // The call meter runs beside the server and stops with it (tracked, not detached).
     let (stop_meter, meter_stops) = tokio::sync::watch::channel(false);
     let meter = tokio::spawn(run_meter(
@@ -64,8 +62,10 @@ async fn main() -> anyhow::Result<()> {
 /// How long startup waits for the provider to delete an earlier run's guest clones.
 const STARTUP_SWEEP: std::time::Duration = std::time::Duration::from_secs(30);
 
-async fn delete_earlier_guest_clones(voices: &diceri_application::use_cases::VoiceService) {
-    match tokio::time::timeout(STARTUP_SWEEP, voices.delete_guest_clones()).await {
+async fn delete_earlier_guest_clones(guests: &diceri_application::use_cases::GuestService) {
+    // No visit exists yet: every guest clone at the provider is an earlier run's. Whatever
+    // this misses, the sweep finds again every few minutes.
+    match tokio::time::timeout(STARTUP_SWEEP, guests.reconcile_clones()).await {
         Ok(Ok(deleted)) => log_guest_clones_deleted(deleted),
         Ok(Err(error)) => warn_guest_clones_left(&error.to_string()),
         Err(_) => warn_guest_clones_left("the provider took too long"),

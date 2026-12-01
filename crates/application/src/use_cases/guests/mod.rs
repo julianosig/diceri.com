@@ -1,0 +1,262 @@
+//! Guests (ADR 0019): someone joining another person's room without an account. A guest is
+//! an id and a secret key, kept in memory only, for a visit of at least `GUEST_TTL_MS`
+//! (longer while they are in calls). When a visit ends (sign-up, sign-in, "no thanks", time)
+//! it stops at once; what it leaves behind is cleaned up apart (`cleanup.rs`).
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use diceri_domain::{AccessKey, AccountId, NetworkId};
+
+use super::VoiceService;
+use crate::ports::{Clock, IdGenerator, RandomSource, RoomRepository};
+
+/// How long a visit lasts at least.
+pub const GUEST_TTL_MS: u64 = 6 * 60 * 60 * 1000;
+/// A guest given call credentials keeps their visit at least this long after: longer than
+/// any call a plan allows, so a visit never ends (with its voice) during a call.
+const IN_CALL_MS: u64 = 3 * 60 * 60 * 1000;
+/// Guests at once, visiting or being cleaned up: bounds what visitors can take in memory.
+pub const MAX_GUESTS: usize = 10_000;
+/// Guests at once from one network (when networks are known): one network cannot take the
+/// places of everyone else, or fill a room's voices and requests alone.
+pub const MAX_GUESTS_PER_NETWORK: usize = 5;
+/// Voices a guest may record in one visit: each costs speech recognition and a clone.
+pub const MAX_RECORDINGS_PER_VISIT: u32 = 5;
+/// Voices one network's guests may record in an hour, whatever visits they start.
+pub const MAX_RECORDINGS_PER_NETWORK_HOUR: usize = 10;
+const HOUR_MS: u64 = 60 * 60 * 1000;
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum GuestError {
+    #[error("too many guests right now; try again in a few minutes")]
+    Full,
+    #[error("too many guests from this network right now")]
+    NetworkFull,
+    #[error("too many recordings; try again later")]
+    TooManyRecordings,
+}
+
+struct Guest {
+    key: AccessKey,
+    network: Option<NetworkId>,
+    started_at_ms: u64,
+    /// When they were last given call credentials (Unix ms).
+    in_call_at_ms: u64,
+    recordings: u32,
+}
+
+/// What an ended visit still needs done.
+#[derive(Clone, Copy)]
+enum Leftover {
+    /// Delete its voice (and its place in rooms).
+    Forget,
+    /// Give its recording to the account it signed up as, then forget it.
+    HandOver(AccountId),
+}
+
+struct Ending {
+    leftover: Leftover,
+    network: Option<NetworkId>,
+}
+
+#[derive(Default)]
+struct Visits {
+    live: HashMap<AccountId, Guest>,
+    /// Ended visits whose leftovers are not cleaned up yet.
+    ending: HashMap<AccountId, Ending>,
+    /// When each network's guests recorded in the last hour.
+    recorded: HashMap<NetworkId, VecDeque<u64>>,
+}
+
+#[derive(Clone)]
+pub struct GuestService {
+    visits: Arc<Mutex<Visits>>,
+    sweeping: Arc<AtomicBool>,
+    last_reconciled_ms: Arc<Mutex<u64>>,
+    ids: Arc<dyn IdGenerator>,
+    random: Arc<dyn RandomSource>,
+    clock: Arc<dyn Clock>,
+    rooms: Arc<dyn RoomRepository>,
+    /// Their voices; `None` without voice cloning.
+    voices: Option<VoiceService>,
+}
+
+impl std::fmt::Debug for GuestService {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("GuestService")
+            .finish_non_exhaustive()
+    }
+}
+
+impl GuestService {
+    #[must_use]
+    pub fn new(
+        ids: Arc<dyn IdGenerator>,
+        random: Arc<dyn RandomSource>,
+        clock: Arc<dyn Clock>,
+        rooms: Arc<dyn RoomRepository>,
+        voices: Option<VoiceService>,
+    ) -> Self {
+        Self {
+            visits: Arc::default(),
+            sweeping: Arc::default(),
+            last_reconciled_ms: Arc::default(),
+            ids,
+            random,
+            clock,
+            rooms,
+            voices,
+        }
+    }
+
+    /// A new guest from `network` (`None` when networks are not told apart): their id and
+    /// the key that proves it, returned once for the guest's cookie.
+    pub fn start(&self, network: Option<NetworkId>) -> Result<(AccountId, AccessKey), GuestError> {
+        let now = self.clock.now_ms();
+        let mut visits = self.lock();
+        if visits.live.len() + visits.ending.len() >= MAX_GUESTS {
+            return Err(GuestError::Full);
+        }
+        if network.is_some() && visits.count_from(network) >= MAX_GUESTS_PER_NETWORK {
+            return Err(GuestError::NetworkFull);
+        }
+        let id = self.ids.account_id();
+        let key = AccessKey::from_random_bytes(self.random.random_128());
+        let guest = Guest {
+            key: key.clone(),
+            network,
+            started_at_ms: now,
+            in_call_at_ms: 0,
+            recordings: 0,
+        };
+        visits.live.insert(id, guest);
+        Ok((id, key))
+    }
+
+    /// The guest `key` belongs to, while their visit lasts. Every key is compared (in
+    /// constant time), so the answer's timing tells nothing about which keys exist.
+    #[must_use]
+    pub fn authenticate(&self, key: &AccessKey) -> Option<AccountId> {
+        let now = self.clock.now_ms();
+        let mut found = None;
+        for (id, guest) in &self.lock().live {
+            if guest.key == *key && !expired(guest, now) {
+                found = Some(*id);
+            }
+        }
+        found
+    }
+
+    /// Whether `guest`'s visit is still on.
+    #[must_use]
+    pub fn is_live(&self, guest: &AccountId) -> bool {
+        let now = self.clock.now_ms();
+        self.lock()
+            .live
+            .get(guest)
+            .is_some_and(|visit| !expired(visit, now))
+    }
+
+    /// `id` is about to be given call credentials: refused (`false`) for a guest whose
+    /// visit is over; a guest still visiting keeps it for the length of a call. Anyone who
+    /// is not a guest is let through.
+    #[must_use]
+    pub fn admit_to_call(&self, id: &AccountId) -> bool {
+        let now = self.clock.now_ms();
+        let mut visits = self.lock();
+        if visits.ending.contains_key(id) {
+            return false;
+        }
+        match visits.live.get_mut(id) {
+            Some(visit) if expired(visit, now) => false,
+            Some(visit) => {
+                visit.in_call_at_ms = now;
+                true
+            }
+            None => true,
+        }
+    }
+
+    /// `guest` is about to record a voice: refused past `MAX_RECORDINGS_PER_VISIT`, or past
+    /// `MAX_RECORDINGS_PER_NETWORK_HOUR` for their network.
+    pub fn note_recording(&self, guest: &AccountId) -> Result<(), GuestError> {
+        let now = self.clock.now_ms();
+        let mut visits = self.lock();
+        let visit = visits
+            .live
+            .get(guest)
+            .ok_or(GuestError::TooManyRecordings)?;
+        let network = visit.network;
+        if visit.recordings >= MAX_RECORDINGS_PER_VISIT {
+            return Err(GuestError::TooManyRecordings);
+        }
+        if let Some(network) = network {
+            let times = visits.recorded.entry(network).or_default();
+            while times
+                .front()
+                .is_some_and(|at| now.saturating_sub(*at) >= HOUR_MS)
+            {
+                times.pop_front();
+            }
+            if times.len() >= MAX_RECORDINGS_PER_NETWORK_HOUR {
+                return Err(GuestError::TooManyRecordings);
+            }
+            times.push_back(now);
+        }
+        if let Some(visit) = visits.live.get_mut(guest) {
+            visit.recordings += 1;
+        }
+        Ok(())
+    }
+
+    /// The guest signed up as `account`: the visit ends now, and their recording goes to the
+    /// account in the background (it must not wait on the provider or the request's time).
+    pub fn hand_over(&self, guest: &AccountId, account: &AccountId) {
+        self.end(guest, Leftover::HandOver(*account));
+    }
+
+    /// The guest declined (or signed in to an account they had): the visit ends now, and
+    /// their voice is deleted in the background, retried until it succeeds.
+    pub fn forget(&self, guest: &AccountId) {
+        self.end(guest, Leftover::Forget);
+    }
+
+    fn end(&self, guest: &AccountId, leftover: Leftover) {
+        {
+            let mut visits = self.lock();
+            let network = visits.live.remove(guest).and_then(|visit| visit.network);
+            let network = network.or_else(|| visits.ending.get(guest).and_then(|e| e.network));
+            visits.ending.insert(*guest, Ending { leftover, network });
+        }
+        let (this, guest) = (self.clone(), *guest);
+        tokio::spawn(async move { this.clean_up(guest).await });
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Visits> {
+        self.visits.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Visits {
+    fn count_from(&self, network: Option<NetworkId>) -> usize {
+        let live = self.live.values().filter(|g| g.network == network).count();
+        let ending = self
+            .ending
+            .values()
+            .filter(|e| e.network == network)
+            .count();
+        live + ending
+    }
+}
+
+fn expired(guest: &Guest, now_ms: u64) -> bool {
+    now_ms.saturating_sub(guest.started_at_ms) >= GUEST_TTL_MS
+        && now_ms.saturating_sub(guest.in_call_at_ms) >= IN_CALL_MS
+}
+
+mod cleanup;
+#[cfg(test)]
+mod tests;

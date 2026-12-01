@@ -102,15 +102,24 @@ async fn signing_up_after_the_call_keeps_the_guests_voice() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     let session = cookie.unwrap().split(';').next().unwrap().to_owned();
-    let (_, _, me) = exchange(
-        &app,
-        "GET",
-        "/api/v1/accounts/me",
-        &headers(None, Some(&session)),
-        None,
-    )
-    .await;
-    assert_eq!(me["hasVoice"], json!(true));
+    // The recording moves to the account in the background, right after the sign-up.
+    let mut has_voice = false;
+    for _ in 0..100 {
+        let (_, _, me) = exchange(
+            &app,
+            "GET",
+            "/api/v1/accounts/me",
+            &headers(None, Some(&session)),
+            None,
+        )
+        .await;
+        has_voice = me["hasVoice"] == json!(true);
+        if has_voice {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(has_voice);
     // The visit ended with the sign-up.
     assert_eq!(
         knock_as(&app, &code, &guest).await,
@@ -146,6 +155,10 @@ async fn a_guest_whose_visit_ended_gets_no_more_credentials() {
         None,
     )
     .await;
+    // Refused at once; once cleaned up, the request is gone altogether.
     let (status, _, _) = exchange(&app, "GET", &outcome, &headers(Some(key), None), None).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(matches!(
+        status,
+        StatusCode::FORBIDDEN | StatusCode::NOT_FOUND
+    ));
 }

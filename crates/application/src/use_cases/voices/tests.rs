@@ -352,7 +352,7 @@ async fn signing_up_hands_the_guests_recording_to_the_account() {
 
 #[tokio::test]
 async fn a_guest_who_declines_is_forgotten() {
-    let (service, rooms, room_id) = setup().await;
+    let (service, _, room_id) = setup().await;
     let (service, accounts, guests) = with_both_stores(service);
     let guest = AccountId::from_parts(7, [7; 10]);
     service
@@ -363,9 +363,6 @@ async fn a_guest_who_declines_is_forgotten() {
     service.forget_guest(&guest).await.unwrap();
     assert!(!guests.has(&guest).await.unwrap());
     assert!(!accounts.has(&guest).await.unwrap());
-    // Its place among the room's voices is free again.
-    let room = rooms.find_by_code(&room_id).await.unwrap().unwrap();
-    assert_eq!(room.voice_of(&guest), None);
 }
 
 #[tokio::test]

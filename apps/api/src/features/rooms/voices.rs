@@ -60,7 +60,7 @@ pub(crate) async fn record_voice(
         .await?;
     // A visit that ended while this recording ran: its voice must not outlive it.
     if caller.is_guest && !state.guests.is_live(&caller.id) {
-        let _ = state.guests.forget(&caller.id).await;
+        state.guests.forget(&caller.id);
         return Err(ApiError::Unauthorized);
     }
     tracing::info!(caller_id = %caller.id, "voice recorded");

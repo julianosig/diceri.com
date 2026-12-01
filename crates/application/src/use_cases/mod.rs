@@ -19,7 +19,7 @@ pub use admission::{AdmissionError, AdmissionService, JoinTicket, Knock, KnockOu
 pub use calls::CallEventsService;
 pub use guests::{
     GUEST_TTL_MS, GuestError, GuestService, MAX_GUESTS, MAX_GUESTS_PER_NETWORK,
-    MAX_RECORDINGS_PER_VISIT,
+    MAX_RECORDINGS_PER_NETWORK_HOUR, MAX_RECORDINGS_PER_VISIT,
 };
 pub use metering::MeteringService;
 pub use plan_limits::{Allowance, Capacity, LimitError, PlanCatalogue};

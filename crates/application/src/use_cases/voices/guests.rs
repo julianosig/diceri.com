@@ -2,9 +2,10 @@
 //! the visit, under clone names of their own. Signing up hands the recording to the new
 //! account; otherwise it is forgotten with its clone.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
-use diceri_domain::{AccountId, Room};
+use diceri_domain::AccountId;
 
 use super::{VoiceError, VoiceService};
 use crate::ports::{Clock, VoiceSampleStore};
@@ -22,11 +23,13 @@ impl VoiceService {
     }
 
     /// This service as used for guests: their recordings in the guest store, their clones
-    /// named apart (see `guest_clone_prefix`).
+    /// named apart (see `guest_clone_prefix`). Where accounts' recordings are not kept
+    /// either (no voice key), a guest's voice lasts the call, as everyone's does.
     #[must_use]
     pub fn for_guests(&self) -> Self {
+        let samples = self.samples.as_ref().and(self.guest_samples.clone());
         Self {
-            samples: self.guest_samples.clone(),
+            samples,
             guest_samples: None,
             account_prefix: self.guest_prefix.clone(),
             ..self.clone()
@@ -55,32 +58,29 @@ impl VoiceService {
         Ok(())
     }
 
-    /// Deletes a guest's clone at the provider, drops their recording, and takes their voice
-    /// and waiting requests out of the rooms still open (their places are free again).
+    /// Deletes a guest's clone at the provider and drops their recording.
     pub async fn forget_guest(&self, guest: &AccountId) -> Result<(), VoiceError> {
-        self.for_guests().delete_saved(guest).await?;
-        let guest = *guest;
-        for room in self.rooms.live_rooms().await? {
-            let voice = room.voice_of(&guest).map(str::to_owned);
-            let waiting = room.pending().any(|request| request.account == guest);
-            if voice.is_none() && !waiting {
-                continue;
-            }
-            let leave = move |room: &mut Room| {
-                if let Some(voice) = &voice {
-                    room.unregister_voice(&guest, voice);
-                }
-                room.withdraw_requests_of(&guest);
-                Ok(())
-            };
-            self.rooms.modify(&room.id, Box::new(leave)).await?;
-        }
-        Ok(())
+        self.for_guests().delete_saved(guest).await.map(|_| ())
     }
 
-    /// Deletes every guest clone at the provider: called when the API starts, since guests
-    /// do not outlive it.
-    pub async fn delete_guest_clones(&self) -> Result<usize, VoiceError> {
-        Ok(self.cloner.delete_all_named(&self.guest_prefix).await?)
+    /// Deletes every guest clone at the provider whose guest is not in `known` (left by a
+    /// restart, or by a deletion that failed); returns how many went.
+    pub async fn delete_guest_clones_except(
+        &self,
+        known: &HashSet<AccountId>,
+    ) -> Result<usize, VoiceError> {
+        let listed = self.cloner.list_named(&self.guest_prefix).await?;
+        let mut deleted = 0;
+        for clone in listed {
+            let owner = clone.name[self.guest_prefix.len()..]
+                .parse::<AccountId>()
+                .ok();
+            if owner.is_some_and(|owner| known.contains(&owner)) {
+                continue;
+            }
+            self.cloner.delete(&clone.voice).await?;
+            deleted += 1;
+        }
+        Ok(deleted)
     }
 }

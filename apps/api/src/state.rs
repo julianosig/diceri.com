@@ -166,7 +166,13 @@ impl AppState {
                 PlanCatalogue::default(),
                 Capacity::default(),
             ),
-            guests: GuestService::new(ids.clone(), random.clone(), Arc::new(OsRandom), None),
+            guests: GuestService::new(
+                ids.clone(),
+                random.clone(),
+                Arc::new(OsRandom),
+                repository.clone(),
+                None,
+            ),
             secure_cookies: false,
             signup_networks: None,
             voice_required: false,
@@ -216,6 +222,7 @@ impl AppState {
             Arc::new(OsRandom),
             Arc::new(OsRandom),
             Arc::new(OsRandom),
+            self.rooms.repository(),
             voices.clone(),
         );
         self.voices = voices;
