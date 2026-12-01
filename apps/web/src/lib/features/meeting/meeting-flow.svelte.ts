@@ -14,6 +14,7 @@ import {
 import { limitText } from '#lib/features/plans/index.ts';
 import type { MediaCredentials } from '#lib/features/room/index.ts';
 import { i18n } from '#lib/i18n/index.ts';
+import { announceInCall, inCallElsewhere } from './other-tabs.ts';
 import { forgetInCall, markInCall, wasInCall } from './rejoin.ts';
 
 export type MeetingPhase = 'prejoin' | 'joining' | 'waiting' | 'call' | 'left' | 'ended';
@@ -32,6 +33,11 @@ export class MeetingFlow {
 	endedBy = $state<'host' | 'me' | 'limit' | undefined>();
 	/** The call dropped on its own (network): the end screen offers to rejoin. */
 	lostConnection = $state(false);
+	/** Another tab of this browser is in this call: joining here moves it to this tab. */
+	elsewhere = $state(false);
+	/** This person joined from another tab or device, which ended the call in this one. */
+	movedElsewhere = $state(false);
+	#stopAnnouncing: (() => void) | undefined;
 	/** When the owner's plan ends this call (ms since epoch), once it has started. */
 	deadline = $state<number | undefined>();
 	/** Bumped by every host join and by leaving: an older join that finishes late is ignored. */
@@ -56,6 +62,10 @@ export class MeetingFlow {
 			(cause) => limitText(cause, i18n.t)
 		);
 		this.hostRequests = hostKey ? new HostRequests(roomId, hostKey) : undefined;
+		// A reload of the tab that was in the call finds no other tab: nothing answers.
+		void inCallElsewhere(roomId).then((elsewhere) => {
+			if (this.phase === 'prejoin') this.elsewhere = elsewhere;
+		});
 	}
 
 	/** This tab was in this call before a reload: pre-join joins again by itself. */
@@ -124,6 +134,8 @@ export class MeetingFlow {
 		this.knock.cancel();
 		this.hostRequests?.stop();
 		this.transcript = this.session?.transcript ?? this.transcript;
+		this.#stopAnnouncing?.();
+		this.#stopAnnouncing = undefined;
 		try {
 			await this.session?.disconnect();
 		} finally {
@@ -154,9 +166,16 @@ export class MeetingFlow {
 			onDisconnected: () => {
 				this.lostConnection = true;
 				void this.#close('left');
+			},
+			onMovedElsewhere: () => {
+				this.movedElsewhere = true;
+				void this.#close('left');
 			}
 		});
 		this.lostConnection = false;
+		this.movedElsewhere = false;
+		this.elsewhere = false;
+		this.#stopAnnouncing = announceInCall(roomId);
 		this.phase = 'call';
 		markInCall(this.roomId);
 		// Minutes count only while someone is in the call, so the clock starts now.

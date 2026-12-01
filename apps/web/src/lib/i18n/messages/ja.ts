@@ -105,6 +105,8 @@ export const ja: Messages = {
 		microphonePreview: 'マイクのプレビュー',
 		joinNow: '今すぐ参加',
 		askToJoin: '参加をリクエスト',
+		alreadyInCall:
+			'別のタブですでにこの通話に参加しています。ここで参加すると、通話はこのタブに移ります。',
 		joining: '参加しています…',
 		micBlocked:
 			'マイクへのアクセスがブロックされました。ブラウザのアドレスバーから許可してください。',
@@ -221,6 +223,7 @@ export const ja: Messages = {
 	meeting: {
 		left: '会議から退出しました',
 		disconnected: '接続が切れました',
+		movedElsewhere: 'この通話は別のタブまたはデバイスで続いています',
 		endedByMe: '全員の通話を終了しました',
 		endedByHost: 'ホストが通話を終了しました',
 		rejoin: '再参加',

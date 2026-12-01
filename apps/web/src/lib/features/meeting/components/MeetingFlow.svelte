@@ -129,7 +129,8 @@
 		{:else if flow.phase === 'left' || flow.phase === 'ended'}
 			<section class="flex w-full flex-col items-center gap-6 px-4 text-center">
 				<h1 class="text-3xl">
-					{#if flow.lostConnection}{i18n.t.meeting
+					{#if flow.movedElsewhere}{i18n.t.meeting
+							.movedElsewhere}{:else if flow.lostConnection}{i18n.t.meeting
 							.disconnected}{:else if flow.phase === 'left'}{i18n.t.meeting
 							.left}{:else if flow.endedBy === 'limit'}{i18n.t.limits
 							.timeUp}{:else if flow.endedBy === 'me'}{i18n.t.meeting.endedByMe}{:else}{i18n.t
@@ -166,6 +167,7 @@
 				isHost={flow.isHost}
 				busy={flow.phase === 'joining'}
 				autojoin={flow.resuming}
+				elsewhere={flow.elsewhere}
 				error={flow.error}
 				onjoin={(profile: Profile, devices: JoinDevices) => flow.join(profile, devices)}
 			/>

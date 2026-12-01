@@ -27,9 +27,20 @@
 		onjoin: (profile: Profile, devices: JoinDevices) => void;
 		/** Back from a reload mid-call: join by itself as soon as it can (voice ready). */
 		autojoin?: boolean;
+		/** Another tab of this browser is already in this call: joining here moves it. */
+		elsewhere?: boolean;
 	}
 
-	let { roomId, entry, isHost, busy, error, onjoin, autojoin = false }: Props = $props();
+	let {
+		roomId,
+		entry,
+		isHost,
+		busy,
+		error,
+		onjoin,
+		autojoin = false,
+		elsewhere = false
+	}: Props = $props();
 	const action = $derived(joinAction(isHost, entry === 'open'));
 
 	const preview = new MicPreview();
@@ -205,6 +216,11 @@
 				{i18n.t.lobby.askToJoin}
 			{/if}
 		</Button>
+	{/if}
+	{#if elsewhere}
+		<p role="status" class="rounded-lg bg-surface-raised px-4 py-3 text-sm text-ink">
+			{i18n.t.lobby.alreadyInCall}
+		</p>
 	{/if}
 	{#if error}<p role="alert" class="text-sm text-red-600">{error}</p>{/if}
 </form>

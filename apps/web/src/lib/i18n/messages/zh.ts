@@ -104,6 +104,7 @@ export const zh: Messages = {
 		microphonePreview: '麦克风预览',
 		joinNow: '立即加入',
 		askToJoin: '请求加入',
+		alreadyInCall: '你已在另一个标签页中加入此通话。在这里加入会把通话转到这个标签页。',
 		joining: '正在加入…',
 		micBlocked: '麦克风访问被阻止。请在浏览器地址栏中允许访问。',
 		micUnavailable: '无法访问麦克风。',
@@ -219,6 +220,7 @@ export const zh: Messages = {
 	meeting: {
 		left: '你已离开会议',
 		disconnected: '连接已断开',
+		movedElsewhere: '此通话在另一个标签页或设备上继续',
 		endedByMe: '你已为所有人结束通话',
 		endedByHost: '主持人已结束通话',
 		rejoin: '重新加入',

@@ -62,6 +62,8 @@ export interface CallSessionOptions {
 	onEndedByHost?: () => void;
 	/** The connection was lost for good (reconnecting gave up). */
 	onDisconnected?: () => void;
+	/** The same person joined from another tab or device: this connection was replaced. */
+	onMovedElsewhere?: () => void;
 }
 
 /** One participant's live media session in a room. Create per call screen. */
@@ -417,6 +419,7 @@ export class CallSession {
 			})
 			.on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
 				if (reason === DisconnectReason.ROOM_DELETED) this.options.onEndedByHost?.();
+				else if (reason === DisconnectReason.DUPLICATE_IDENTITY) this.options.onMovedElsewhere?.();
 				// Reconnecting gave up (or the server removed us): never leave a dead call on screen.
 				else if (reason !== DisconnectReason.CLIENT_INITIATED) this.options.onDisconnected?.();
 			})

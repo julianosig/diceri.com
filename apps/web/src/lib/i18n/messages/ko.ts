@@ -106,6 +106,8 @@ export const ko: Messages = {
 		microphonePreview: '마이크 미리 듣기',
 		joinNow: '지금 참여',
 		askToJoin: '참여 요청',
+		alreadyInCall:
+			'다른 탭에서 이미 이 통화에 참여 중이에요. 여기서 참여하면 통화가 이 탭으로 옮겨져요.',
 		joining: '참여하는 중…',
 		micBlocked: '마이크 접근이 차단되었습니다. 브라우저 주소 표시줄에서 허용하세요.',
 		micUnavailable: '마이크에 접근할 수 없습니다.',
@@ -221,6 +223,7 @@ export const ko: Messages = {
 	meeting: {
 		left: '회의에서 나왔습니다',
 		disconnected: '연결이 끊어졌어요',
+		movedElsewhere: '이 통화는 다른 탭이나 기기에서 계속되고 있어요',
 		endedByMe: '모두의 통화를 종료했습니다',
 		endedByHost: '호스트가 통화를 종료했습니다',
 		rejoin: '다시 참여',

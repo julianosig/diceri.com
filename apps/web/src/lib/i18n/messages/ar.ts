@@ -109,6 +109,8 @@ export const ar: Messages = {
 		microphonePreview: 'معاينة الميكروفون',
 		joinNow: 'انضم الآن',
 		askToJoin: 'اطلب الانضمام',
+		alreadyInCall:
+			'أنت في هذه المكالمة بالفعل في تبويب آخر. إذا انضممت من هنا، تنتقل المكالمة إلى هذا التبويب.',
 		joining: 'جارٍ الانضمام…',
 		micBlocked: 'تم حظر الوصول إلى الميكروفون. اسمح به من شريط العنوان في المتصفح.',
 		micUnavailable: 'تعذّر الوصول إلى الميكروفون.',
@@ -224,6 +226,7 @@ export const ar: Messages = {
 	meeting: {
 		left: 'غادرت الاجتماع',
 		disconnected: 'انقطع الاتصال',
+		movedElsewhere: 'تستمر هذه المكالمة في تبويب أو جهاز آخر',
 		endedByMe: 'أنهيت المكالمة للجميع',
 		endedByHost: 'أنهى المضيف المكالمة',
 		rejoin: 'إعادة الانضمام',

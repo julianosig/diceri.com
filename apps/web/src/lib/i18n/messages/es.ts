@@ -106,6 +106,8 @@ export const es: Messages = {
 		microphonePreview: 'Vista previa del micrófono',
 		joinNow: 'Unirse ahora',
 		askToJoin: 'Pedir unirse',
+		alreadyInCall:
+			'Ya estás en esta llamada en otra pestaña. Si entras aquí, la llamada pasa a esta pestaña.',
 		joining: 'Uniéndote…',
 		micBlocked:
 			'Se bloqueó el acceso al micrófono. Permítelo en la barra de direcciones del navegador.',
@@ -225,6 +227,7 @@ export const es: Messages = {
 	meeting: {
 		left: 'Saliste de la reunión',
 		disconnected: 'Se perdió la conexión',
+		movedElsewhere: 'Esta llamada continúa en otra pestaña o dispositivo',
 		endedByMe: 'Finalizaste la llamada para todos',
 		endedByHost: 'El anfitrión finalizó la llamada',
 		rejoin: 'Volver a unirse',

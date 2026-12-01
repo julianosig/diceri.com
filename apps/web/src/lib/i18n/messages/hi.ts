@@ -104,6 +104,7 @@ export const hi: Messages = {
 		microphonePreview: 'माइक्रोफ़ोन प्रीव्यू',
 		joinNow: 'अभी जुड़ें',
 		askToJoin: 'जुड़ने का अनुरोध करें',
+		alreadyInCall: 'आप पहले से दूसरे टैब में इस कॉल में हैं। यहाँ से जुड़ने पर कॉल इस टैब में आ जाएगी।',
 		joining: 'जुड़ रहे हैं…',
 		micBlocked: 'माइक्रोफ़ोन की अनुमति ब्लॉक है। ब्राउज़र के एड्रेस बार में इसकी अनुमति दें।',
 		micUnavailable: 'माइक्रोफ़ोन तक पहुँच नहीं हो सकी।',
@@ -220,6 +221,7 @@ export const hi: Messages = {
 	meeting: {
 		left: 'आपने मीटिंग छोड़ दी',
 		disconnected: 'आपका कनेक्शन टूट गया',
+		movedElsewhere: 'यह कॉल दूसरे टैब या डिवाइस पर जारी है',
 		endedByMe: 'आपने सबके लिए कॉल ख़त्म कर दी',
 		endedByHost: 'होस्ट ने कॉल ख़त्म कर दी',
 		rejoin: 'फिर से जुड़ें',

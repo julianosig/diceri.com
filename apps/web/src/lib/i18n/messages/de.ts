@@ -107,6 +107,8 @@ export const de: Messages = {
 		microphonePreview: 'Mikrofonvorschau',
 		joinNow: 'Jetzt teilnehmen',
 		askToJoin: 'Teilnahme anfragen',
+		alreadyInCall:
+			'Du bist bereits in einem anderen Tab in diesem Anruf. Wenn du hier beitrittst, wechselt der Anruf in diesen Tab.',
 		joining: 'Wird beigetreten…',
 		micBlocked:
 			'Der Mikrofonzugriff wurde blockiert. Erlaube ihn in der Adressleiste des Browsers.',
@@ -231,6 +233,7 @@ export const de: Messages = {
 	meeting: {
 		left: 'Du hast das Meeting verlassen',
 		disconnected: 'Die Verbindung wurde getrennt',
+		movedElsewhere: 'Dieser Anruf läuft in einem anderen Tab oder Gerät weiter',
 		endedByMe: 'Du hast den Anruf für alle beendet',
 		endedByHost: 'Der Host hat den Anruf beendet',
 		rejoin: 'Erneut beitreten',

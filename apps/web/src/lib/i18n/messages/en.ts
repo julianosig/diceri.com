@@ -109,6 +109,8 @@ export const en = {
 		microphonePreview: 'Microphone preview',
 		joinNow: 'Join now',
 		askToJoin: 'Ask to join',
+		alreadyInCall:
+			'You are already in this call in another tab. Joining here moves the call to this tab.',
 		joining: 'Joining…',
 		micBlocked: 'Microphone access was blocked. Allow it in the browser address bar.',
 		micUnavailable: 'Could not access the microphone.',
@@ -227,6 +229,7 @@ export const en = {
 	meeting: {
 		left: 'You left the meeting',
 		disconnected: 'You were disconnected',
+		movedElsewhere: 'This call continues in another tab or device',
 		endedByMe: 'You ended the call for everyone',
 		endedByHost: 'The host ended the call',
 		rejoin: 'Rejoin',
