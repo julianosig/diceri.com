@@ -110,7 +110,8 @@ they are offered an account, which keeps that voice; otherwise it is deleted.
 | `/signin?next=` | sign in or create an account, then return to `/open` or `/@username` |
 
 Reloading during a call rejoins it directly (the tab remembers it was in the call), keeping
-the call timer. Sign-ups are capped by `DICERI_MAX_ACCOUNTS` (public beta, 100) and by
+the call timer; someone the host already let in comes back without asking again. A second tab
+of the same browser says the call is already running in another and that joining moves it. Sign-ups are capped by `DICERI_MAX_ACCOUNTS` (public beta, 100) and by
 `DICERI_ACCOUNTS_PER_NETWORK` per network (5).
 
 Each call holds at most its plan's people (`DICERI_<PLAN>_PARTICIPANTS`, 2 by default), one
