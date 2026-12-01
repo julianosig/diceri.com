@@ -202,11 +202,16 @@ impl Room {
             .map(|(_, voice)| voice.as_str())
     }
 
-    /// Withdraws `account`'s request still waiting (a guest whose visit ended): its place in
-    /// the list is free again.
+    /// Whether `account` has asked to join (any answer).
+    #[must_use]
+    pub fn has_request_of(&self, account: &AccountId) -> bool {
+        self.requests.iter().any(|r| r.account == *account)
+    }
+
+    /// Withdraws every request of `account` (a guest whose visit ended): its place in the
+    /// list is free again, and an admitted one gets no more credentials.
     pub fn withdraw_requests_of(&mut self, account: &AccountId) {
-        self.requests
-            .retain(|r| !(r.account == *account && r.status == RequestStatus::Pending));
+        self.requests.retain(|r| r.account != *account);
     }
 
     /// Takes back a voice registered for `account` (its clone could not be kept), freeing its slot.
