@@ -4,7 +4,9 @@
 
 use async_trait::async_trait;
 use base64::Engine as _;
-use diceri_application::ports::{VoiceCloneError, VoiceCloner, VoiceId, VoiceSample};
+use diceri_application::ports::{NamedClone, VoiceCloneError, VoiceCloner, VoiceId, VoiceSample};
+
+use super::delete_listed;
 use reqwest::StatusCode;
 use secrecy::{ExposeSecret as _, SecretString};
 use serde::Deserialize;
@@ -118,7 +120,7 @@ impl VoiceCloner for InworldVoiceCloner {
         }
     }
 
-    async fn delete_all_named(&self, prefix: &str) -> Result<usize, VoiceCloneError> {
+    async fn list_named(&self, prefix: &str) -> Result<Vec<NamedClone>, VoiceCloneError> {
         let failed = |error: &dyn std::fmt::Display| VoiceCloneError::Request(error.to_string());
         let mut ours = Vec::new();
         let mut page_token = String::new();
@@ -146,7 +148,10 @@ impl VoiceCloner for InworldVoiceCloner {
                 list.voices
                     .into_iter()
                     .filter(|voice| voice.display_name.starts_with(prefix))
-                    .map(|voice| voice.voice_id),
+                    .map(|voice| NamedClone {
+                        voice: VoiceId(voice.voice_id),
+                        name: voice.display_name,
+                    }),
             );
             if list.next_page_token.is_empty() {
                 break;
@@ -154,12 +159,13 @@ impl VoiceCloner for InworldVoiceCloner {
             page_token = list.next_page_token;
         }
         // Pages are offsets over a changing list, so a voice can appear twice.
-        ours.sort_unstable();
-        ours.dedup();
-        for voice in &ours {
-            self.delete(&VoiceId(voice.clone())).await?;
-        }
-        Ok(ours.len())
+        ours.sort_unstable_by(|a, b| a.voice.0.cmp(&b.voice.0));
+        ours.dedup_by(|a, b| a.voice == b.voice);
+        Ok(ours)
+    }
+
+    async fn delete_all_named(&self, prefix: &str) -> Result<usize, VoiceCloneError> {
+        delete_listed(self, self.list_named(prefix).await?).await
     }
 }
 

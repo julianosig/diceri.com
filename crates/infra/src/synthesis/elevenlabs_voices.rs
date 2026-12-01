@@ -1,5 +1,7 @@
 use async_trait::async_trait;
-use diceri_application::ports::{VoiceCloneError, VoiceCloner, VoiceId, VoiceSample};
+use diceri_application::ports::{NamedClone, VoiceCloneError, VoiceCloner, VoiceId, VoiceSample};
+
+use super::delete_listed;
 use reqwest::multipart::{Form, Part};
 use secrecy::{ExposeSecret as _, SecretString};
 use serde::Deserialize;
@@ -108,7 +110,7 @@ impl VoiceCloner for ElevenLabsVoiceCloner {
         }
     }
 
-    async fn delete_all_named(&self, prefix: &str) -> Result<usize, VoiceCloneError> {
+    async fn list_named(&self, prefix: &str) -> Result<Vec<NamedClone>, VoiceCloneError> {
         let failed = |error: &dyn std::fmt::Display| VoiceCloneError::Request(error.to_string());
         let list: VoiceList = self
             .http
@@ -120,16 +122,19 @@ impl VoiceCloner for ElevenLabsVoiceCloner {
             .json()
             .await
             .map_err(|e| failed(&e))?;
-        let mut deleted = 0;
-        for voice in list
+        Ok(list
             .voices
             .into_iter()
             .filter(|v| v.name.starts_with(prefix))
-        {
-            self.delete(&VoiceId(voice.voice_id)).await?;
-            deleted += 1;
-        }
-        Ok(deleted)
+            .map(|v| NamedClone {
+                voice: VoiceId(v.voice_id),
+                name: v.name,
+            })
+            .collect())
+    }
+
+    async fn delete_all_named(&self, prefix: &str) -> Result<usize, VoiceCloneError> {
+        delete_listed(self, self.list_named(prefix).await?).await
     }
 }
 
