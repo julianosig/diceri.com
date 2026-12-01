@@ -175,9 +175,9 @@ impl Room {
     }
 
     /// The voice that gives way when the room's voices are full: never the owner's, nor of
-    /// anyone let in or seated. First the oldest of someone who never asked to join (or was
-    /// denied), then the oldest of someone still waiting: nobody keeps others from recording
-    /// just by waiting.
+    /// anyone seated. First the oldest of someone who never asked to join (or was denied),
+    /// then of someone still waiting, then of someone let in who never came in: nobody keeps
+    /// others from recording without being in the call.
     fn idle_voice(&self) -> Option<usize> {
         let status = |account: &AccountId| {
             self.requests
@@ -186,19 +186,23 @@ impl Room {
                 .map(|r| r.status)
                 .find(|status| *status != RequestStatus::Denied)
         };
-        let unused = |account: &AccountId, waiting_counts: bool| {
-            !self.seats.is_owner(account)
-                && self.seats.identity_of(account).is_none()
-                && match status(account) {
-                    None => true,
-                    Some(RequestStatus::Pending) => waiting_counts,
-                    Some(_) => false,
-                }
+        // How readily each voice gives way: never (owner, seated), or in this order.
+        let rank = |account: &AccountId| {
+            if self.seats.is_owner(account) || self.seats.identity_of(account).is_some() {
+                return None;
+            }
+            match status(account) {
+                None => Some(0),
+                Some(RequestStatus::Pending) => Some(1),
+                // Let in (an open room lets in at once) but never came in.
+                Some(_) => Some(2),
+            }
         };
-        let voices = || self.voices.iter().map(|(owner, _)| owner);
-        voices()
-            .position(|owner| unused(owner, false))
-            .or_else(|| voices().position(|owner| unused(owner, true)))
+        (0..=2).find_map(|tier| {
+            self.voices
+                .iter()
+                .position(|(owner, _)| rank(owner) == Some(tier))
+        })
     }
 
     #[must_use]

@@ -112,7 +112,7 @@ fn recording_again_replaces_the_voice_instead_of_taking_a_slot() {
 }
 
 #[test]
-fn voices_belong_to_whoever_recorded_them_and_are_capped() {
+fn voices_belong_to_whoever_recorded_them_and_make_way() {
     let mut room = room();
     let ana = AccountId::from_parts(1, [1; 10]);
     let bob = AccountId::from_parts(2, [2; 10]);
@@ -128,10 +128,8 @@ fn voices_belong_to_whoever_recorded_them_and_are_capped() {
         room.knock(admitted(caller)).unwrap();
         room.register_voice(caller, format!("v{}", n + 1)).unwrap();
     }
-    assert_eq!(
-        room.register_voice(bob, "extra".to_owned()),
-        Err(RoomRuleError::TooManyVoices)
-    );
+    // Full, a newcomer still records: someone let in who never came in makes way.
+    assert!(room.register_voice(bob, "extra".to_owned()).is_ok());
     // Someone with a voice here can still record again.
     assert!(room.has_voice_capacity_for(&ana));
     assert!(room.register_voice(ana, "again".to_owned()).is_ok());
@@ -231,4 +229,16 @@ fn admitted(account: AccountId) -> JoinRequest {
     let mut request = request_of(account);
     request.status = RequestStatus::Admitted;
     request
+}
+
+#[test]
+fn let_in_without_coming_in_gives_way_last() {
+    let mut room = room();
+    for seed in 0..10 {
+        let account = AccountId::from_parts(5, [seed; 10]);
+        room.knock(admitted(account)).unwrap();
+        room.register_voice(account, format!("v{seed}")).unwrap();
+    }
+    let late = AccountId::from_parts(6, [6; 10]);
+    assert!(room.has_voice_capacity_for(&late));
 }
