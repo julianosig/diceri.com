@@ -29,7 +29,7 @@ from backups within that window.
 | --- | --- | --- | --- |
 | rooms | owner username, participants' display names and output languages, host/guest keys | run the meeting | until the room ends or the API restarts |
 | rate limiter | client IP address | stop scripted abuse | about 10 minutes of inactivity |
-| guests (ADR 0019) | guest id, guest key, the guest's voice recording and provider clone id | let a visitor join and speak in their own voice without an account | until they sign up (the recording moves to the account), decline ("no thanks"), six hours pass, or the API restarts; the clone is deleted at the provider then |
+| guests (ADR 0019) | guest id, guest key, the guest's voice recording and provider clone id | let a visitor join and speak in their own voice without an account | until they sign up (the recording moves to the account), decline ("no thanks"), the visit runs out (six hours, longer during a call), or the API restarts (guest clones are deleted when it starts again); the clone is deleted at the provider then |
 
 ## Never stored server-side
 

@@ -30,21 +30,26 @@ language to hear (from the browser's languages, changeable), the microphone and 
 the recording, and nothing of the product (own voice, host approval, owner's plan) is lost.
 
 - `POST /api/v1/guests` starts a guest: an id (a UUIDv7 `AccountId`, never an account) and a
-  random 128-bit key in an `HttpOnly` cookie (`diceri_guest`, `Path=/api`). Only the key's
-  SHA-256 is kept. Guests live in the API's memory, never on disk, for at most
-  `GUEST_TTL` (6 hours); a restart ends them (a guest in a call then has to join again).
-- A guest may ask to join (knock) and record a voice, as an account does. Reusing a kept
-  voice, opening a room and everything under `/accounts` stay for accounts.
-- A guest's recording and clone are kept like an account's (ADR 0015/0017) but in memory:
-  the clone is reused across reloads and calls of the visit.
-- Signing up with a guest cookie moves the guest's voice to the new account: the recording
-  is stored encrypted (ADR 0015) and the clone becomes the account's (ADR 0017). The guest
-  then ends.
-- A guest who declines (the end screen's "no thanks"), and every guest at the end of its
-  lifetime, is forgotten: the clone is deleted at the provider and the recording dropped.
-- The owner's entry policy (host approval by default) remains what protects a room; the
-  per-address write limit bounds how fast guests can be started, and at most
-  `MAX_GUESTS` (1,000) exist at once.
+  random 128-bit key in an `HttpOnly` cookie (`diceri_guest`, `Path=/api`). Guests live in the
+  API's memory only, never on disk, like the rooms' host and request keys; a restart ends them
+  (a guest in a call then has to join again).
+- A visit lasts six hours, and at least three hours after the guest was last given call
+  credentials, so it never ends during a call. A guest whose visit ended gets no more call
+  credentials.
+- At most 10,000 guests at once, and 5 per network (the same keyed hash as sign-ups), so
+  one network cannot take everyone's places or fill a room's voices; a person waits with one
+  join request per room (asking again replaces it).
+- A guest may ask to join (knock) and record a voice, as an account does. Opening a room
+  and everything under `/accounts` stay for accounts.
+- A guest's recording and clone are kept like an account's (ADR 0015/0017) but in memory, so
+  a reload reuses them. Their clones are named `diceri-guest-<deployment>-…` and all deleted
+  when the API starts.
+- Signing up with a guest cookie moves the guest's recording to the new account (stored
+  encrypted, ADR 0015); the account's clone is made from it at its next call. Signing in to an
+  existing account, declining ("no thanks"), or the visit running out deletes the guest's
+  clone and recording and frees its place in the rooms. Deletions run in the per-minute sweep's
+  own task and are retried until they succeed.
+- The owner's entry policy (host approval by default) remains what protects a room.
 
 ### Consequences
 
@@ -53,6 +58,8 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
 - Good, because a guest who signs up keeps the voice they recorded: no second recording.
 - Bad, because a guest's clone may live up to six hours instead of ending with the call
   (unless they decline at the end); it is never written to disk.
+- Bad, because one person may claim a voice and a request in a room from several networks;
+  the host's approval still decides who gets in.
 - Bad, because an API restart ends guests' identities; their calls continue in the media
   server, but a reload has to start over.
 
