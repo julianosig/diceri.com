@@ -38,7 +38,7 @@ impl GuestService {
                     let ending = Ending {
                         leftover: Leftover::Forget,
                         network: visit.network,
-                        audio_bytes: visit.audio_bytes,
+                        audio_bytes: visit.audio_bytes + visit.reserved_bytes,
                     };
                     visits.ending.insert(id, ending);
                 }
@@ -80,7 +80,7 @@ impl GuestService {
         };
         let (mut deleted, mut first_error) = (0, None);
         for (owner, voice) in listed {
-            if owner.is_some_and(|owner| known.contains(&owner)) {
+            if known.contains(&owner) {
                 continue;
             }
             // One the provider refuses never keeps the rest.

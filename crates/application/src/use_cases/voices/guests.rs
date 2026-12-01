@@ -83,13 +83,15 @@ impl VoiceService {
         self.for_guests().delete_saved(guest).await.map(|_| ())
     }
 
-    /// Every guest clone at the provider, with its guest when the name says.
-    pub async fn guest_clones(&self) -> Result<Vec<(Option<AccountId>, VoiceId)>, VoiceError> {
+    /// Every guest clone of this deployment at the provider, with its guest. A name that
+    /// is not this prefix and a guest id (another deployment named with this one's prefix,
+    /// such as `prod-canary` for `prod`) is not ours and left out.
+    pub async fn guest_clones(&self) -> Result<Vec<(AccountId, VoiceId)>, VoiceError> {
         let listed = self.cloner.list_named(&self.guest_prefix).await?;
         let prefix = self.guest_prefix.len();
         Ok(listed
             .into_iter()
-            .map(|clone| (clone.name[prefix..].parse().ok(), clone.voice))
+            .filter_map(|clone| Some((clone.name.get(prefix..)?.parse().ok()?, clone.voice)))
             .collect())
     }
 

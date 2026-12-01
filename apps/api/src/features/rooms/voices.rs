@@ -54,9 +54,18 @@ pub(crate) async fn record_voice(
         bytes: body.to_vec(),
         content_type,
     };
-    let voice = voices
+    let recorded = voices
         .record_for(&parse_room_code(&code)?, &caller.id, sample)
-        .await?;
+        .await;
+    let voice = match recorded {
+        Ok(voice) => voice,
+        Err(error) => {
+            if caller.is_guest {
+                state.guests.not_recorded(&caller.id, bytes);
+            }
+            return Err(error.into());
+        }
+    };
     // A visit that ended while this recording ran: its voice must not outlive it.
     if caller.is_guest && !state.guests.is_live(&caller.id) {
         state.guests.forget(&caller.id);

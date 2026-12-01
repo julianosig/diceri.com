@@ -49,6 +49,8 @@ struct Guest {
     recordings: u32,
     /// Size of the latest recording, kept in memory until the visit is cleaned up.
     audio_bytes: usize,
+    /// Uploads under way, reserved until they are kept or refused (or the visit ends).
+    reserved_bytes: usize,
 }
 
 /// What an ended visit still needs done.
@@ -139,6 +141,7 @@ impl GuestService {
             in_call_at_ms: 0,
             recordings: 0,
             audio_bytes: 0,
+            reserved_bytes: 0,
         };
         visits.live.insert(id, guest);
         Ok((id, key))
@@ -203,9 +206,8 @@ impl GuestService {
     pub fn note_recording(&self, guest: &AccountId, bytes: usize) -> Result<(), GuestError> {
         let now = self.clock.now_ms();
         let mut visits = self.lock();
-        let held = visits.audio_bytes();
-        let replaced = visits.live.get(guest).map_or(0, |visit| visit.audio_bytes);
-        if held.saturating_sub(replaced).saturating_add(bytes) > MAX_GUEST_AUDIO_BYTES {
+        // Reserved at once, so uploads side by side never all fit in the same space.
+        if visits.audio_bytes().saturating_add(bytes) > MAX_GUEST_AUDIO_BYTES {
             return Err(GuestError::Full);
         }
         let visit = visits
@@ -231,6 +233,7 @@ impl GuestService {
         }
         if let Some(visit) = visits.live.get_mut(guest) {
             visit.recordings += 1;
+            visit.reserved_bytes += bytes;
         }
         Ok(())
     }
@@ -239,7 +242,16 @@ impl GuestService {
     /// the memory budget from now on. A refused upload is never charged.
     pub fn recorded(&self, guest: &AccountId, bytes: usize) {
         if let Some(visit) = self.lock().live.get_mut(guest) {
+            visit.reserved_bytes = visit.reserved_bytes.saturating_sub(bytes);
             visit.audio_bytes = bytes;
+        }
+    }
+
+    /// `guest`'s upload of `bytes` was refused: its reservation goes. An upload whose request
+    /// was cut short keeps its reservation until the visit ends (it may still be kept).
+    pub fn not_recorded(&self, guest: &AccountId, bytes: usize) {
+        if let Some(visit) = self.lock().live.get_mut(guest) {
+            visit.reserved_bytes = visit.reserved_bytes.saturating_sub(bytes);
         }
     }
 
@@ -264,7 +276,7 @@ impl GuestService {
                 let ending = Ending {
                     leftover,
                     network: visit.network,
-                    audio_bytes: visit.audio_bytes,
+                    audio_bytes: visit.audio_bytes + visit.reserved_bytes,
                 };
                 visits.ending.insert(*guest, ending);
             } else if !visits.ending.contains_key(guest) {
@@ -289,7 +301,11 @@ impl GuestService {
 
 impl Visits {
     fn audio_bytes(&self) -> usize {
-        let live: usize = self.live.values().map(|visit| visit.audio_bytes).sum();
+        let live: usize = self
+            .live
+            .values()
+            .map(|visit| visit.audio_bytes + visit.reserved_bytes)
+            .sum();
         let ending: usize = self.ending.values().map(|ending| ending.audio_bytes).sum();
         live + ending
     }

@@ -160,20 +160,24 @@ fn guests_recordings_take_only_so_much_memory() {
     let f = fixture();
     let (first, _) = f.guests.start(None).unwrap();
     let (second, _) = f.guests.start(None).unwrap();
-    f.guests
-        .note_recording(&first, MAX_GUEST_AUDIO_BYTES - 10)
-        .unwrap();
-    // Only a kept recording counts: a refused one never takes the budget.
-    assert!(f.guests.note_recording(&second, 11).is_ok());
-    f.guests.recorded(&first, MAX_GUEST_AUDIO_BYTES - 10);
+    let big = MAX_GUEST_AUDIO_BYTES - 10;
+    // An upload under way holds its space: one side by side does not fit.
+    f.guests.note_recording(&first, big).unwrap();
     assert_eq!(
         f.guests.note_recording(&second, 11).unwrap_err(),
         GuestError::Full
     );
-    // Recording again replaces one's own: it does not add up.
-    f.guests
-        .note_recording(&first, MAX_GUEST_AUDIO_BYTES)
-        .unwrap();
+    // Refused, it gives the space back.
+    f.guests.not_recorded(&first, big);
+    f.guests.note_recording(&second, 11).unwrap();
+    f.guests.not_recorded(&second, 11);
+    // Kept, it holds it for the visit; recording again replaces it once kept.
+    f.guests.note_recording(&first, big).unwrap();
+    f.guests.recorded(&first, big);
+    assert_eq!(
+        f.guests.note_recording(&second, 11).unwrap_err(),
+        GuestError::Full
+    );
 }
 
 #[tokio::test]
