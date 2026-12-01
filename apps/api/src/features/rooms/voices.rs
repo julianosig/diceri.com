@@ -36,27 +36,27 @@ pub(crate) async fn record_voice(
     body: Bytes,
 ) -> Result<(StatusCode, Json<VoiceResponse>), ApiError> {
     let voices = voice_service(&state, caller)?;
-    // Each recording costs speech recognition and a clone: a visit records only a few.
-    if caller.is_guest {
-        state
-            .guests
-            .note_recording(&caller.id, body.len())
-            .map_err(|error| ApiError::TooManyRequests(error.to_string()))?;
-    }
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .filter(|value| value.starts_with("audio/"))
         .ok_or_else(|| ApiError::Validation("Content-Type must be an audio type".to_owned()))?
         .to_owned();
+    let code = parse_room_code(&code)?;
     let bytes = body.len();
+    // Each recording costs speech recognition and a clone: a visit records only a few, and
+    // its space is held only once the upload looks like one.
+    if caller.is_guest {
+        state
+            .guests
+            .note_recording(&caller.id, bytes)
+            .map_err(|error| ApiError::TooManyRequests(error.to_string()))?;
+    }
     let sample = VoiceSample {
         bytes: body.to_vec(),
         content_type,
     };
-    let recorded = voices
-        .record_for(&parse_room_code(&code)?, &caller.id, sample)
-        .await;
+    let recorded = voices.record_for(&code, &caller.id, sample).await;
     let voice = match recorded {
         Ok(voice) => voice,
         Err(error) => {

@@ -243,7 +243,8 @@ impl GuestService {
     pub fn recorded(&self, guest: &AccountId, bytes: usize) {
         if let Some(visit) = self.lock().live.get_mut(guest) {
             visit.reserved_bytes = visit.reserved_bytes.saturating_sub(bytes);
-            visit.audio_bytes = bytes;
+            // The larger: uploads side by side may be told apart in any order.
+            visit.audio_bytes = visit.audio_bytes.max(bytes);
         }
     }
 
