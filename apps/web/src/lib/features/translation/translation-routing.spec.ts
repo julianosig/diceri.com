@@ -24,18 +24,25 @@ describe('language rules', () => {
 		expect(sameLanguage('en', 'es')).toBe(false);
 	});
 
+	const none = { detected: undefined, assumed: undefined };
+
 	it('silences the original voice of another language: only the translation is heard', () => {
-		expect(originalVolume('pt-BR', undefined, 'pt-BR')).toBe(1);
-		expect(originalVolume('en', undefined, 'pt-BR')).toBe(0);
+		expect(originalVolume({ ...none, detected: 'pt-BR' }, 'pt-BR', true)).toBe(1);
+		expect(originalVolume({ ...none, detected: 'en' }, 'pt-BR', true)).toBe(0);
 	});
 
 	it('takes a speaker not heard yet to speak the language they chose to hear', () => {
-		expect(originalVolume(undefined, 'es', 'pt-BR')).toBe(0);
-		expect(originalVolume(undefined, 'pt', 'pt-BR')).toBe(1);
+		expect(originalVolume({ ...none, assumed: 'es' }, 'pt-BR', true)).toBe(0);
+		expect(originalVolume({ ...none, assumed: 'pt' }, 'pt-BR', true)).toBe(1);
 		// What was detected wins over what was assumed.
-		expect(originalVolume('pt-BR', 'es', 'pt-BR')).toBe(1);
+		expect(originalVolume({ detected: 'pt-BR', assumed: 'es' }, 'pt-BR', true)).toBe(1);
 		// Nothing known at all: the voice is heard.
-		expect(originalVolume(undefined, undefined, 'pt-BR')).toBe(1);
+		expect(originalVolume(none, 'pt-BR', true)).toBe(1);
+	});
+
+	it('plays the original when nobody is translating, or nothing would be heard', () => {
+		expect(originalVolume({ ...none, detected: 'en' }, 'pt-BR', false)).toBe(1);
+		expect(originalVolume({ ...none, assumed: 'es' }, 'pt-BR', false)).toBe(1);
 	});
 });
 

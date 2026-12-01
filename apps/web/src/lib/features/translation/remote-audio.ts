@@ -75,13 +75,25 @@ export class RemoteAudio {
 		this.#elements.clear();
 	}
 
-	/** Silent unless this person speaks the language this listener hears (then no translation). */
+	/** The translator came or went: what is heard of everyone's own voice follows. */
+	translatorChanged(participant: RemoteParticipant): void {
+		if (participant.identity !== AGENT_IDENTITY) return;
+		for (const speaker of this.options.room.remoteParticipants.keys()) {
+			this.updateOriginal(speaker);
+		}
+	}
+
+	/**
+	 * Silent unless this person speaks the language this listener hears (then there is no
+	 * translation), or nobody is translating (then nothing else would be heard).
+	 */
 	#originalVolumeOf(speaker: RemoteParticipant): number {
-		return originalVolume(
-			this.options.detectedLanguage(speaker.identity),
-			speaker.attributes[OUTPUT_LANGUAGE_ATTRIBUTE],
-			this.options.listener().outputLanguage
-		);
+		const speech = {
+			detected: this.options.detectedLanguage(speaker.identity),
+			assumed: speaker.attributes[OUTPUT_LANGUAGE_ATTRIBUTE]
+		};
+		const translating = this.options.room.remoteParticipants.has(AGENT_IDENTITY);
+		return originalVolume(speech, this.options.listener().outputLanguage, translating);
 	}
 
 	#wants(publication: RemoteTrackPublication): boolean {

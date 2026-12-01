@@ -26,19 +26,23 @@ export function sameLanguage(a: string | undefined, b: string | undefined): bool
 	return a.split('-')[0]?.toLowerCase() === b.split('-')[0]?.toLowerCase();
 }
 
+/** What is known of a speaker when deciding whether their own voice is heard. */
+export interface Speech {
+	/** The language last detected in their speech, if any yet. */
+	detected: string | undefined;
+	/** The language they chose to hear: taken as what they speak until speech is detected. */
+	assumed: string | undefined;
+}
+
 /**
  * The original voice is heard only while its speaker speaks the listener's language;
- * anything else reaches the listener as the translation alone, never both. Until speech is
- * detected, the speaker is taken to speak the language they chose to hear (`assumed`), so
- * even the first phrase of another language is silent.
+ * anything else reaches the listener as the translation alone, never both, from the first
+ * phrase. Without the translator in the call there is no translation to wait for: the
+ * original is heard, or the listener would hear nothing at all.
  */
-export function originalVolume(
-	detectedLanguage: string | undefined,
-	assumed: string | undefined,
-	listener: string
-): number {
-	const spoken = detectedLanguage ?? assumed;
-	return spoken === undefined || sameLanguage(spoken, listener) ? 1 : 0;
+export function originalVolume(speech: Speech, listener: string, translating: boolean): number {
+	const spoken = speech.detected ?? speech.assumed;
+	return !translating || spoken === undefined || sameLanguage(spoken, listener) ? 1 : 0;
 }
 
 export interface Listener {

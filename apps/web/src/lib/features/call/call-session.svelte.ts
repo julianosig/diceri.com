@@ -375,7 +375,12 @@ export class CallSession {
 		const refresh = () => {
 			this.#refreshParticipants();
 		};
+		const translatorChanged = (participant: RemoteParticipant) => {
+			this.#remoteAudio.translatorChanged(participant);
+		};
 		this.#room
+			.on(RoomEvent.ParticipantConnected, translatorChanged)
+			.on(RoomEvent.ParticipantDisconnected, translatorChanged)
 			.on(RoomEvent.ParticipantConnected, refresh)
 			.on(RoomEvent.TrackMuted, refresh)
 			.on(RoomEvent.TrackUnmuted, refresh)
