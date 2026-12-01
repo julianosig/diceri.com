@@ -53,13 +53,17 @@ pub struct Room {
     pub call_minutes: u32,
 }
 
+const _: () = assert!(Room::MAX_VOICES > seats::MAX_SEATS + 1);
+
 impl Room {
     /// The initial product supports one-to-one translated calls.
     pub const DEFAULT_MAX_PARTICIPANTS: u8 = 2;
     /// Caps lobby spam from a leaked link.
     pub const MAX_PENDING_REQUESTS: usize = 20;
-    /// Caps voice-clone creation (a paid, quota-limited provider call) per room.
-    pub const MAX_VOICES: usize = 10;
+    /// Caps the voices a room holds. Above the seats a room remembers (plus its owner), so
+    /// a voice that is not someone's seat can always give way: a full room never keeps a
+    /// newcomer from recording. Clones themselves are bounded per account and per guest.
+    pub const MAX_VOICES: usize = 32;
 
     #[must_use]
     pub fn new(

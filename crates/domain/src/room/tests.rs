@@ -174,21 +174,19 @@ fn a_withdrawn_request_frees_its_place() {
     assert_eq!(room.pending().count(), 0);
 }
 
-#[test]
-fn a_voice_nobody_came_in_with_gives_its_slot_to_the_next() {
-    let mut room = room();
-    for seed in 0..10 {
-        room.register_voice(AccountId::from_parts(5, [seed; 10]), format!("v{seed}"))
-            .unwrap();
+/// Fills the room's voices: `requested(n)` is the request (if any) the `n`th one came with.
+fn fill_voices(room: &mut Room, requested: impl Fn(u8, AccountId) -> Option<JoinRequest>) {
+    for n in 0..u8::try_from(Room::MAX_VOICES).unwrap() {
+        let account = AccountId::from_parts(5, [n; 10]);
+        if let Some(request) = requested(n, account) {
+            room.knock(request).unwrap();
+        }
+        room.register_voice(account, format!("v{n}")).unwrap();
     }
-    // The first one knocked: it keeps its voice; the second never did, and makes way.
-    room.knock(request_of(AccountId::from_parts(5, [0; 10])))
-        .unwrap();
-    let late = AccountId::from_parts(6, [6; 10]);
-    assert!(room.has_voice_capacity_for(&late));
-    room.register_voice(late, "late".to_owned()).unwrap();
-    assert!(room.voice_of(&AccountId::from_parts(5, [0; 10])).is_some());
-    assert!(room.voice_of(&AccountId::from_parts(5, [1; 10])).is_none());
+}
+
+fn voice_of(room: &Room, n: u8) -> Option<&str> {
+    room.voice_of(&AccountId::from_parts(5, [n; 10]))
 }
 
 fn request_of(account: AccountId) -> JoinRequest {
@@ -197,48 +195,63 @@ fn request_of(account: AccountId) -> JoinRequest {
     request
 }
 
-#[test]
-fn a_denied_request_holds_no_voice() {
-    let mut room = room();
-    for seed in 0..10 {
-        let account = AccountId::from_parts(5, [seed; 10]);
-        let mut denied = request_of(account);
-        denied.status = RequestStatus::Denied;
-        room.knock(denied).unwrap();
-        room.register_voice(account, format!("v{seed}")).unwrap();
-    }
-    assert!(room.has_voice_capacity_for(&AccountId::from_parts(6, [6; 10])));
-}
-
-#[test]
-fn waiting_with_a_voice_never_keeps_others_from_recording() {
-    let mut room = room();
-    for seed in 0..10 {
-        let account = AccountId::from_parts(5, [seed; 10]);
-        room.knock(request_of(account)).unwrap();
-        room.register_voice(account, format!("v{seed}")).unwrap();
-    }
-    let late = AccountId::from_parts(6, [6; 10]);
-    assert!(room.has_voice_capacity_for(&late));
-    room.register_voice(late, "late".to_owned()).unwrap();
-    // The one waiting longest made way.
-    assert!(room.voice_of(&AccountId::from_parts(5, [0; 10])).is_none());
-}
-
 fn admitted(account: AccountId) -> JoinRequest {
     let mut request = request_of(account);
     request.status = RequestStatus::Admitted;
     request
 }
 
+fn newcomer_records(room: &mut Room) {
+    let late = AccountId::from_parts(6, [6; 10]);
+    assert!(room.has_voice_capacity_for(&late));
+    room.register_voice(late, "late".to_owned()).unwrap();
+}
+
+#[test]
+fn a_voice_nobody_came_in_with_gives_its_slot_to_the_next() {
+    let mut room = room();
+    // The first knocked; the second never did, and makes way.
+    fill_voices(&mut room, |n, account| {
+        (n == 0).then(|| request_of(account))
+    });
+    newcomer_records(&mut room);
+    assert!(voice_of(&room, 0).is_some());
+    assert!(voice_of(&room, 1).is_none());
+}
+
+#[test]
+fn a_denied_request_holds_no_voice() {
+    let mut room = room();
+    fill_voices(&mut room, |_, account| {
+        let mut denied = request_of(account);
+        denied.status = RequestStatus::Denied;
+        Some(denied)
+    });
+    newcomer_records(&mut room);
+}
+
+#[test]
+fn waiting_with_a_voice_never_keeps_others_from_recording() {
+    let mut room = room();
+    // A room holds only so many waiting: the first ones were let in.
+    let let_in = u8::try_from(Room::MAX_VOICES - Room::MAX_PENDING_REQUESTS).unwrap();
+    fill_voices(&mut room, |n, account| {
+        Some(if n < let_in {
+            admitted(account)
+        } else {
+            request_of(account)
+        })
+    });
+    newcomer_records(&mut room);
+    // The one waiting longest made way, before anyone let in.
+    assert!(voice_of(&room, let_in).is_none());
+    assert!(voice_of(&room, 0).is_some());
+}
+
 #[test]
 fn let_in_without_coming_in_gives_way_last() {
     let mut room = room();
-    for seed in 0..10 {
-        let account = AccountId::from_parts(5, [seed; 10]);
-        room.knock(admitted(account)).unwrap();
-        room.register_voice(account, format!("v{seed}")).unwrap();
-    }
-    let late = AccountId::from_parts(6, [6; 10]);
-    assert!(room.has_voice_capacity_for(&late));
+    fill_voices(&mut room, |_, account| Some(admitted(account)));
+    newcomer_records(&mut room);
+    assert!(voice_of(&room, 0).is_none());
 }
