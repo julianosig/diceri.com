@@ -6,8 +6,8 @@ use diceri_application::ports::{
     SpeechToText, TranslationDispatcher, VoiceCloner,
 };
 use diceri_application::use_cases::{
-    AccountService, AdmissionService, CallEventsService, Capacity, MeteringService, PlanCatalogue,
-    PresenceService, RoomService, VoiceService,
+    AccountService, AdmissionService, CallEventsService, Capacity, GuestService, MeteringService,
+    PlanCatalogue, PresenceService, RoomService, VoiceService,
 };
 use diceri_infra::speech::{SonioxConfig, SonioxSpeechToText};
 use diceri_infra::synthesis::{ElevenLabsVoiceCloner, InworldVoiceCloner, TtsProvider};
@@ -18,8 +18,8 @@ use diceri_infra::{
     SqliteUsageRepository, SqliteVoiceSamples,
 };
 
-use crate::Config;
 use crate::features::{MediaEvents, SignupNetworks};
+use crate::{Config, LiveKitConfig};
 
 /// Accounts over `repository` with Argon2id passwords and the OS clock/randomness.
 fn account_service(repository: Arc<dyn AccountRepository>) -> AccountService {
@@ -42,6 +42,8 @@ pub struct AppState {
     /// Who is online now; empty when media is not configured.
     pub presence: PresenceService,
     pub accounts: AccountService,
+    /// Visitors without an account (ADR 0019), with their voices.
+    pub guests: GuestService,
     /// Plans, call-minute metering and the limits that keep free capacity fair.
     pub metering: MeteringService,
     /// Session cookies are `Secure` (HTTPS only).
@@ -93,7 +95,8 @@ impl AppState {
             .await
             .context("cannot open the accounts database")?;
         let usage = Arc::new(SqliteUsageRepository::sharing(&sqlite));
-        state.voices = keep_recordings(state.voices, &sqlite, config);
+        let voices = keep_recordings(state.voices.take(), &sqlite, config);
+        state = state.with_voices(voices);
         let accounts: Arc<dyn AccountRepository> = Arc::new(sqlite);
         state.accounts = account_service(accounts.clone()).with_max_accounts(config.max_accounts);
         state.metering = state
@@ -112,32 +115,7 @@ impl AppState {
             tracing::warn!("DICERI_NETWORK_KEY unset: accounts per network are not limited");
         }
         if let Some(livekit) = &config.livekit {
-            let room_closer = Arc::new(LiveKitRoomCloser::new(
-                &livekit.url,
-                livekit.api_key.clone(),
-                livekit.api_secret.clone(),
-                http_client(MEDIA_SERVER_TIMEOUT),
-            ));
-            state.admission = state.admission.with_room_closer(room_closer.clone());
-            let presence: Arc<dyn MediaPresence> = Arc::new(LiveKitPresence::new(
-                &livekit.url,
-                livekit.api_key.clone(),
-                livekit.api_secret.clone(),
-                http_client(MEDIA_SERVER_TIMEOUT),
-            ));
-            state.presence = state.presence.with_source(presence.clone());
-            state.admission = state
-                .admission
-                .with_presence(presence.clone(), Arc::new(OsRandom));
-            let events = CallEventsService::new(
-                state.rooms.repository(),
-                presence.clone(),
-                room_closer.clone(),
-            )
-            .with_metering(state.metering.clone());
-            let webhooks = Arc::new(LiveKitWebhooks::new(&livekit.api_key, &livekit.api_secret));
-            state.media_events = Some(MediaEvents::new(webhooks, events));
-            state.metering = state.metering.with_media(presence, room_closer);
+            state = state.with_livekit(livekit);
         }
         if let Some(agent) = &config.agent {
             let dispatcher: Arc<dyn TranslationDispatcher> =
@@ -171,11 +149,12 @@ impl AppState {
         let random: Arc<dyn RandomSource> = Arc::new(OsRandom);
         let ids: Arc<dyn IdGenerator> = Arc::new(OsRandom);
         let accounts: Arc<dyn AccountRepository> = Arc::new(MemoryAccountRepository::default());
-        Self {
+        let state = Self {
             rooms: RoomService::new(repository.clone(), random.clone(), ids.clone()),
             voices: cloner.zip(recognizer).map(|(cloner, recognizer)| {
                 VoiceService::new(repository.clone(), cloner, recognizer, deployment)
                     .with_samples(Arc::new(MemoryVoiceSamples::default()), Arc::new(OsRandom))
+                    .with_guest_samples(Arc::new(MemoryVoiceSamples::default()), Arc::new(OsRandom))
             }),
             presence: PresenceService::new(None, repository.clone()),
             accounts: account_service(accounts.clone()),
@@ -187,12 +166,60 @@ impl AppState {
                 PlanCatalogue::default(),
                 Capacity::default(),
             ),
+            guests: GuestService::new(ids.clone(), random.clone(), Arc::new(OsRandom), None),
             secure_cookies: false,
             signup_networks: None,
             voice_required: false,
             media_events: None,
             admission: AdmissionService::new(repository, random, ids, media),
-        }
+        };
+        let voices = state.voices.clone();
+        state.with_voices(voices)
+    }
+
+    /// The media server (LiveKit): closing calls, who is in them, and its reports (ADR 0018).
+    #[must_use]
+    fn with_livekit(mut self, livekit: &LiveKitConfig) -> Self {
+        let room_closer = Arc::new(LiveKitRoomCloser::new(
+            &livekit.url,
+            livekit.api_key.clone(),
+            livekit.api_secret.clone(),
+            http_client(MEDIA_SERVER_TIMEOUT),
+        ));
+        self.admission = self.admission.with_room_closer(room_closer.clone());
+        let presence: Arc<dyn MediaPresence> = Arc::new(LiveKitPresence::new(
+            &livekit.url,
+            livekit.api_key.clone(),
+            livekit.api_secret.clone(),
+            http_client(MEDIA_SERVER_TIMEOUT),
+        ));
+        self.presence = self.presence.with_source(presence.clone());
+        self.admission = self
+            .admission
+            .with_presence(presence.clone(), Arc::new(OsRandom));
+        let events = CallEventsService::new(
+            self.rooms.repository(),
+            presence.clone(),
+            room_closer.clone(),
+        )
+        .with_metering(self.metering.clone());
+        let webhooks = Arc::new(LiveKitWebhooks::new(&livekit.api_key, &livekit.api_secret));
+        self.media_events = Some(MediaEvents::new(webhooks, events));
+        self.metering = self.metering.with_media(presence, room_closer);
+        self
+    }
+
+    /// Uses `voices`, for accounts and guests alike (ADR 0019).
+    #[must_use]
+    fn with_voices(mut self, voices: Option<VoiceService>) -> Self {
+        self.guests = GuestService::new(
+            Arc::new(OsRandom),
+            Arc::new(OsRandom),
+            Arc::new(OsRandom),
+            voices.clone(),
+        );
+        self.voices = voices;
+        self
     }
 }
 

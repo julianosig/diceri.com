@@ -10,7 +10,10 @@
 //! | DELETE | `/accounts/me/voice` | session cookie (deletes the kept voice recording) |
 //! | GET | `/users/{username}` | — (`{ username, mascot }`, 404 while unclaimed) |
 //! | POST | `/accounts/sign-out` | session cookie (optional) |
+//!
+//! Guests (no account, ADR 0019) are in `guests.rs`.
 
+mod guests;
 mod handlers;
 mod network;
 mod session;
@@ -18,6 +21,7 @@ mod session;
 use axum::Router;
 use axum::routing::{delete, get, post};
 
+pub(crate) use guests::Caller;
 pub(crate) use network::SignupNetworks;
 pub(crate) use session::CurrentAccount;
 
@@ -32,4 +36,6 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/accounts/me/voice", delete(handlers::delete_voice))
         .route("/users/{username}", get(handlers::profile))
         .route("/accounts/sign-out", post(handlers::sign_out))
+        .route("/guests", post(guests::start))
+        .route("/guests/me", delete(guests::forget))
 }

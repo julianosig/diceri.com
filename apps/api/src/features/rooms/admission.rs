@@ -15,7 +15,7 @@ use super::handlers::{parse_request_id, parse_room_code};
 use diceri_application::use_cases::KnockOutcome;
 use diceri_domain::RequestStatus;
 
-use crate::features::CurrentAccount;
+use crate::features::{Caller, CurrentAccount};
 use crate::{ApiError, AppState};
 
 /// Everyone speaks in their own trained voice (ADR 0014): with the requirement on,
@@ -54,17 +54,17 @@ pub(crate) async fn host_session(
     Ok(Json(ticket.into()))
 }
 
-/// Asks to join (or, in an open room, joins): only signed-in accounts may.
+/// Asks to join (or, in an open room, joins): an account, or a guest (ADR 0019).
 pub(crate) async fn knock(
     State(state): State<AppState>,
-    CurrentAccount(account): CurrentAccount,
+    caller: Caller,
     Path(code): Path<String>,
     Json(body): Json<ProfileRequest>,
 ) -> Result<(StatusCode, Json<KnockResponse>), ApiError> {
     require_voice(&state, &body)?;
     let knock = state
         .admission
-        .knock(&parse_room_code(&code)?, &account.id, body.profile()?)
+        .knock(&parse_room_code(&code)?, &caller.id, body.profile()?)
         .await?;
     tracing::info!(request_id = %knock.request_id, "guest asked to join");
     Ok((StatusCode::CREATED, Json(knock.into())))

@@ -11,7 +11,7 @@ pub(crate) mod rooms;
 
 use axum::Router;
 
-pub(crate) use accounts::CurrentAccount;
+pub(crate) use accounts::{Caller, CurrentAccount};
 pub use media_events::MediaEvents;
 pub(crate) use rooms::ACCESS_KEY_HEADER;
 

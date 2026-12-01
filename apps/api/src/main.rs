@@ -37,7 +37,11 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState::from_config(&config).await?;
     // The call meter runs beside the server and stops with it (tracked, not detached).
     let (stop_meter, meter_stops) = tokio::sync::watch::channel(false);
-    let meter = tokio::spawn(run_meter(state.metering.clone(), meter_stops));
+    let meter = tokio::spawn(run_meter(
+        state.metering.clone(),
+        state.guests.clone(),
+        meter_stops,
+    ));
     let router = build_router(state, &config);
     // Peer addresses feed the per-client write limit.
     let service = router.into_make_service_with_connect_info::<std::net::SocketAddr>();

@@ -1,5 +1,5 @@
 //! Voice recording: a few seconds of speech become a voice clone, and the recording is
-//! kept with the account to be cloned again later (ADR 0015).
+//! kept with the account to be cloned again later (ADR 0015), or a guest's for their visit.
 
 use axum::Json;
 use axum::body::Bytes;
@@ -9,29 +9,35 @@ use diceri_application::ports::VoiceSample;
 
 use super::dto::VoiceResponse;
 use super::handlers::parse_room_code;
-use crate::features::CurrentAccount;
+use diceri_application::use_cases::VoiceService;
+
+use crate::features::Caller;
 use crate::{ApiError, AppState};
 
 /// Upload limit for a recording (the use case enforces the real bounds).
 pub(crate) const MAX_UPLOAD_BYTES: usize = 6 * 1024 * 1024;
 
-fn voice_service(
-    state: &AppState,
-) -> Result<&diceri_application::use_cases::VoiceService, ApiError> {
-    state
+/// The voice service for `caller`: a guest's voice is kept only for their visit (ADR 0019).
+fn voice_service(state: &AppState, caller: Caller) -> Result<VoiceService, ApiError> {
+    let voices = state
         .voices
         .as_ref()
-        .ok_or(ApiError::Unavailable("voice cloning not configured"))
+        .ok_or(ApiError::Unavailable("voice cloning not configured"))?;
+    Ok(if caller.is_guest {
+        voices.for_guests()
+    } else {
+        voices.clone()
+    })
 }
 
 pub(crate) async fn record_voice(
     State(state): State<AppState>,
-    CurrentAccount(account): CurrentAccount,
+    caller: Caller,
     Path(code): Path<String>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<(StatusCode, Json<VoiceResponse>), ApiError> {
-    let voices = voice_service(&state)?;
+    let voices = voice_service(&state, caller)?;
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
@@ -43,25 +49,26 @@ pub(crate) async fn record_voice(
         content_type,
     };
     let voice = voices
-        .record_for(&parse_room_code(&code)?, &account.id, sample)
+        .record_for(&parse_room_code(&code)?, &caller.id, sample)
         .await?;
-    tracing::info!(account_id = %account.id, "voice recorded");
+    tracing::info!(caller_id = %caller.id, "voice recorded");
     Ok((
         StatusCode::CREATED,
         Json(VoiceResponse { voice_id: voice.0 }),
     ))
 }
 
-/// Clones the signed-in account's kept recording for this room: no need to record again.
+/// Clones the caller's kept recording for this room: no need to record again (a guest's
+/// is kept for their visit, so a reload reuses it).
 pub(crate) async fn reuse_voice(
     State(state): State<AppState>,
-    CurrentAccount(account): CurrentAccount,
+    caller: Caller,
     Path(code): Path<String>,
 ) -> Result<(StatusCode, Json<VoiceResponse>), ApiError> {
-    let voice = voice_service(&state)?
-        .clone_saved(&parse_room_code(&code)?, &account.id)
+    let voice = voice_service(&state, caller)?
+        .clone_saved(&parse_room_code(&code)?, &caller.id)
         .await?;
-    tracing::info!(account_id = %account.id, "kept voice cloned");
+    tracing::info!(caller_id = %caller.id, "kept voice cloned");
     Ok((
         StatusCode::CREATED,
         Json(VoiceResponse { voice_id: voice.0 }),

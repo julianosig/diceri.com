@@ -9,6 +9,7 @@ use diceri_application::use_cases::{Registration, SignedIn};
 use diceri_domain::{Account, Mascot, Password, Username};
 use serde::{Deserialize, Serialize};
 
+use super::guests::end_visit;
 use super::session::{CurrentAccount, key_from_cookies, session_cookie};
 use crate::{ApiError, AppState};
 
@@ -99,18 +100,22 @@ pub(crate) async fn register(
     };
     let account = state.accounts.register(registration).await?;
     tracing::info!(account_id = %account.account.id, "account created");
-    Ok((StatusCode::CREATED, signed_in(&state, &account)))
+    let ended = end_visit(&state, &headers, Some(&account.account.id)).await;
+    Ok((StatusCode::CREATED, ended, signed_in(&state, &account)))
 }
 
 /// Wrong username and wrong password answer the same 401.
 pub(crate) async fn sign_in(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(body): Json<SignInRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let username: Username = body.username.parse().map_err(|_| ApiError::Unauthorized)?;
     let password: Password = body.password.parse().map_err(|_| ApiError::Unauthorized)?;
     let account = state.accounts.sign_in(&username, &password).await?;
-    Ok(signed_in(&state, &account))
+    // A guest signing in to an account they already had: the visit's voice is not needed.
+    let ended = end_visit(&state, &headers, None).await;
+    Ok((ended, signed_in(&state, &account)))
 }
 
 #[derive(Debug, Deserialize)]

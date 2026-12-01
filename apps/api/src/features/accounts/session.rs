@@ -29,12 +29,17 @@ pub(crate) fn session_cookie(
 
 /// The session token from the request's cookies, if any.
 pub(crate) fn key_from_cookies(headers: &HeaderMap) -> Option<AccessKey> {
+    cookie_key(headers, COOKIE_NAME)
+}
+
+/// The key in the cookie called `name`, if any.
+pub(crate) fn cookie_key(headers: &HeaderMap, name: &str) -> Option<AccessKey> {
     headers
         .get_all(COOKIE)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|cookies| cookies.split(';'))
-        .find_map(|pair| pair.trim().strip_prefix(COOKIE_NAME)?.strip_prefix('='))
+        .find_map(|pair| pair.trim().strip_prefix(name)?.strip_prefix('='))
         .and_then(|raw| raw.parse().ok())
 }
 

@@ -27,7 +27,7 @@ async fn ask_to_join(
 }
 
 #[tokio::test]
-async fn only_accounts_may_ask_to_join() {
+async fn only_accounts_or_guests_may_ask_to_join() {
     let app = app(true);
     let (id, _) = create_room(&app).await;
     let uri = format!("/api/v1/rooms/{id}/requests");
