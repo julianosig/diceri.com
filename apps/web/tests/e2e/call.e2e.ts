@@ -62,6 +62,20 @@ test('host admits a guest and both are in the call', async ({ page, browser }) =
 		.toBeGreaterThan(0);
 });
 
+test('a guest who reloads comes straight back, without being let in again', async ({
+	page,
+	browser
+}) => {
+	await skipWithoutMedia(page);
+	const guest = await guestAsks(browser, await hostJoins(page));
+	await page.getByRole('button', { name: 'Admit' }).click();
+	await expect(guest.getByRole('button', { name: 'Leave call' })).toBeVisible({ timeout: 20_000 });
+
+	await guest.reload();
+	await expect(guest.getByRole('button', { name: 'Leave call' })).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByRole('button', { name: 'Admit' })).toHaveCount(0);
+});
+
 test('host denies a guest', async ({ page, browser }) => {
 	await skipWithoutMedia(page);
 	const guest = await guestAsks(browser, await hostJoins(page));

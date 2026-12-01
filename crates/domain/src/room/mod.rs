@@ -123,23 +123,29 @@ impl Room {
             .and_then(|r| self.seats.identity_of(&r.account))
     }
 
-    /// Adds a join request; in an open room it is admitted at once. One person holds one
-    /// request: asking again replaces their earlier one waiting or denied (or, in an open
-    /// room, already let in), so nobody fills the list alone.
+    /// Adds a join request. One person holds one request: asking again replaces their earlier
+    /// one, so nobody fills the list alone. It is admitted at once in an open room, and for
+    /// someone the host already let into this call: reloading the page comes back without
+    /// asking again.
     pub fn knock(&mut self, mut request: JoinRequest) -> Result<(), RoomRuleError> {
-        let (account, open) = (request.account, self.settings.entry == EntryPolicy::Open);
-        self.requests.retain(|r| {
-            let replaced = r.status != RequestStatus::Admitted || open;
-            !(r.account == account && replaced)
-        });
-        if self.pending().count() >= Self::MAX_PENDING_REQUESTS {
+        let account = request.account;
+        let let_in = self.settings.entry == EntryPolicy::Open || self.was_let_in(&account);
+        self.requests.retain(|r| r.account != account);
+        if !let_in && self.pending().count() >= Self::MAX_PENDING_REQUESTS {
             return Err(RoomRuleError::TooManyPending);
         }
-        if self.settings.entry == EntryPolicy::Open {
+        if let_in {
             request.status = RequestStatus::Admitted;
         }
         self.requests.push(request);
         Ok(())
+    }
+
+    /// Whether the host already let `account` into this call.
+    fn was_let_in(&self, account: &AccountId) -> bool {
+        self.requests
+            .iter()
+            .any(|r| r.account == *account && r.status == RequestStatus::Admitted)
     }
 
     /// Adds a join request from one of a network's guests, `peers` being the others of that
@@ -153,7 +159,8 @@ impl Room {
             .pending()
             .filter(|r| peers.contains(&r.account))
             .count();
-        if waiting >= Self::MAX_PENDING_PER_NETWORK {
+        // Someone already let in comes back whatever their network's others are doing.
+        if !self.was_let_in(&request.account) && waiting >= Self::MAX_PENDING_PER_NETWORK {
             return Err(RoomRuleError::TooManyPending);
         }
         self.knock(request)

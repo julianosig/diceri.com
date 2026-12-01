@@ -269,3 +269,26 @@ fn one_networks_guests_wait_with_only_a_few_requests() {
         Err(RoomRuleError::TooManyPending)
     );
 }
+
+#[test]
+fn someone_already_let_in_comes_back_without_asking_again() {
+    let mut room = room();
+    let guest = AccountId::from_parts(7, [1; 10]);
+    let first = request_of(guest);
+    let first_id = first.id;
+    room.knock(first).unwrap();
+    assert_eq!(room.pending().count(), 1);
+    room.decide(&first_id, true).unwrap();
+
+    // A reload: the new request is let in at once, and is the only one they hold.
+    let mut back = request_of(guest);
+    back.id = RequestId::from_parts(2, [2; 10]);
+    let back_id = back.id;
+    room.knock(back).unwrap();
+    assert_eq!(room.pending().count(), 0);
+    assert_eq!(
+        room.request(&back_id).unwrap().status,
+        RequestStatus::Admitted
+    );
+    assert!(room.request(&first_id).is_none());
+}
