@@ -35,23 +35,25 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
   API's memory only, never on disk, like the rooms' host and request keys; a restart ends them
   (a guest in a call then has to join again).
 - A visit lasts six hours, and at least three hours after the guest was last given call
-  credentials, so it never ends during a call. A guest whose visit ended gets no more call
-  credentials.
+  credentials, so it never ends during a call.
 - At most 10,000 guests at once, and 5 per network (the same keyed hash as sign-ups), so
   one network cannot take everyone's places or fill a room's voices; a visit records at most
-  5 voices (each costs recognition and a clone); a person holds one join request per room
+  5 voices and a network 10 an hour (each costs recognition and a clone); a person holds one join request per room
   (asking again replaces it), and a visit that ends withdraws its waiting requests.
 - A guest may ask to join (knock) and record a voice, as an account does. Opening a room
   and everything under `/accounts` stay for accounts.
 - A guest's recording and clone are kept like an account's (ADR 0015/0017) but in memory, so
   a reload reuses them. Their clones are named `diceri-guest-<deployment>-…` and all deleted
   when the API starts.
-- Signing up with a guest cookie moves the guest's recording to the new account (stored
-  encrypted, ADR 0015); the account's clone is made from it at its next call. Signing in to an
-  existing account, declining ("no thanks"), or the visit running out deletes the guest's
-  clone and recording and frees its place in the rooms. Deletions run in the per-minute sweep's
-  own task and are retried until they succeed (voices still to delete count against the
-  guest cap). A recording the new account already has is never replaced.
+- A visit ends at once when its guest signs up, signs in to an account they had, declines
+  ("no thanks"), or runs out of time. What it leaves is cleaned up in the background, never
+  on the request, and retried each minute until done (counted against the caps meanwhile):
+  its requests leave every open room (so no more call credentials) and so does its voice;
+  after a sign-up its recording goes to the new account (stored encrypted, ADR 0015, unless the
+  account already has one) and the account's clone is made from it at its next call; then the
+  guest's clone and recording are deleted.
+- Every ten minutes, and when the API starts, guest clones at the provider that no visit knows
+  are deleted (left by a restart or a failed deletion).
 - The owner's entry policy (host approval by default) remains what protects a room.
 
 ### Consequences
