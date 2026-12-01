@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	DUCKED_ORIGINAL_VOLUME,
 	originalVolume,
 	parseTranslatedTrack,
 	sameLanguage,
@@ -25,10 +24,18 @@ describe('language rules', () => {
 		expect(sameLanguage('en', 'es')).toBe(false);
 	});
 
-	it('ducks the original voice only for other languages', () => {
-		expect(originalVolume('pt-BR', 'pt-BR')).toBe(1);
-		expect(originalVolume('en', 'pt-BR')).toBe(DUCKED_ORIGINAL_VOLUME);
-		expect(originalVolume(undefined, 'pt-BR')).toBe(1);
+	it('silences the original voice of another language: only the translation is heard', () => {
+		expect(originalVolume('pt-BR', undefined, 'pt-BR')).toBe(1);
+		expect(originalVolume('en', undefined, 'pt-BR')).toBe(0);
+	});
+
+	it('takes a speaker not heard yet to speak the language they chose to hear', () => {
+		expect(originalVolume(undefined, 'es', 'pt-BR')).toBe(0);
+		expect(originalVolume(undefined, 'pt', 'pt-BR')).toBe(1);
+		// What was detected wins over what was assumed.
+		expect(originalVolume('pt-BR', 'es', 'pt-BR')).toBe(1);
+		// Nothing known at all: the voice is heard.
+		expect(originalVolume(undefined, undefined, 'pt-BR')).toBe(1);
 	});
 });
 

@@ -7,8 +7,6 @@ export const AGENT_IDENTITY = 'diceri-translator';
 export const CAPTIONS_TOPIC = 'diceri.captions';
 /** Attribute with the language a participant hears everyone in (set by the API token). */
 export const OUTPUT_LANGUAGE_ATTRIBUTE = 'output_language';
-/** Volume of the original voice under a translation, like an interpreter booth. */
-export const DUCKED_ORIGINAL_VOLUME = 0.15;
 
 export interface TranslatedTrack {
 	speaker: string;
@@ -29,13 +27,18 @@ export function sameLanguage(a: string | undefined, b: string | undefined): bool
 }
 
 /**
- * Full volume while the speaker is detected speaking the listener's language
- * (or nothing was detected yet); ducked under the translation otherwise.
+ * The original voice is heard only while its speaker speaks the listener's language;
+ * anything else reaches the listener as the translation alone, never both. Until speech is
+ * detected, the speaker is taken to speak the language they chose to hear (`assumed`), so
+ * even the first phrase of another language is silent.
  */
-export function originalVolume(detectedLanguage: string | undefined, listener: string): number {
-	return detectedLanguage === undefined || sameLanguage(detectedLanguage, listener)
-		? 1
-		: DUCKED_ORIGINAL_VOLUME;
+export function originalVolume(
+	detectedLanguage: string | undefined,
+	assumed: string | undefined,
+	listener: string
+): number {
+	const spoken = detectedLanguage ?? assumed;
+	return spoken === undefined || sameLanguage(spoken, listener) ? 1 : 0;
 }
 
 export interface Listener {

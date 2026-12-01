@@ -31,6 +31,7 @@ import {
 	AGENT_IDENTITY,
 	CAPTIONS_TOPIC,
 	CaptionFeed,
+	OUTPUT_LANGUAGE_ATTRIBUTE,
 	originalVolume,
 	parseCaption,
 	parseTranslatedTrack,
@@ -425,8 +426,8 @@ export class CallSession {
 	}
 
 	/**
-	 * Plays the translation into this listener's language and the original voice
-	 * (ducked when it is another language); other translations are unsubscribed.
+	 * Plays the translation into this listener's language, or the original voice when it is
+	 * already in that language (never both); other translations are unsubscribed.
 	 */
 	#onTrackSubscribed(
 		track: RemoteTrack,
@@ -439,12 +440,15 @@ export class CallSession {
 			else publication.setSubscribed(false);
 			return;
 		}
-		this.#attachRemote(
-			track,
-			originalVolume(
-				this.captions.detectedLanguage(participant.identity),
-				this.options.outputLanguage
-			)
+		this.#attachRemote(track, this.#originalVolumeOf(participant));
+	}
+
+	/** Silent unless this person speaks the language this listener hears (then no translation). */
+	#originalVolumeOf(speaker: RemoteParticipant): number {
+		return originalVolume(
+			this.captions.detectedLanguage(speaker.identity),
+			speaker.attributes[OUTPUT_LANGUAGE_ATTRIBUTE],
+			this.options.outputLanguage
 		);
 	}
 
@@ -467,14 +471,12 @@ export class CallSession {
 		return this.#room.remoteParticipants.get(identity)?.name || 'Guest';
 	}
 
-	/** Re-applies ducking when a speaker is detected in a new language. */
+	/** Re-applies it when a speaker is detected in a new language. */
 	#updateOriginalVolume(speaker: string): void {
-		const track = this.#room.remoteParticipants
-			.get(speaker)
-			?.getTrackPublication(Track.Source.Microphone)?.track;
-		if (!(track instanceof RemoteAudioTrack)) return;
-		const detected = this.captions.detectedLanguage(speaker);
-		track.setVolume(originalVolume(detected, this.options.outputLanguage));
+		const participant = this.#room.remoteParticipants.get(speaker);
+		const track = participant?.getTrackPublication(Track.Source.Microphone)?.track;
+		if (!participant || !(track instanceof RemoteAudioTrack)) return;
+		track.setVolume(this.#originalVolumeOf(participant));
 	}
 
 	#attachRemote(track: RemoteAudioTrack, volume: number): void {

@@ -7,7 +7,6 @@ export { isCaptionForListener, parseCaption, type CaptionMessage } from './capti
 export {
 	AGENT_IDENTITY,
 	CAPTIONS_TOPIC,
-	DUCKED_ORIGINAL_VOLUME,
 	originalVolume,
 	OUTPUT_LANGUAGE_ATTRIBUTE,
 	parseTranslatedTrack,
