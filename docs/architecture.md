@@ -61,8 +61,9 @@ and [`research/2026-11-multilingual-stack/report.md`](research/2026-11-multiling
    ElevenLabs `eleven_v4_turbo` selectable, ADR 0016) in the speaker's own voice clone.
    Without a clone the phrase is captioned only, never spoken by a stock voice (ADR 0014).
 6. **Publish:** translated audio is published as `<speaker>-<lang>` track; each
-   listener subscribes only to the language they chose, with the original track
-   ducked underneath.
+   listener subscribes only to the language they chose, and hears only that: the original
+   voice is silent unless its speaker already speaks the listener's language (then there is
+   no translation to play).
 
 Latency budget (end of phrase → translated audio): endpointing 200–500 ms,
 STT final 100–300 ms, MT 300–700 ms, TTS first audio 150–300 ms, transport
