@@ -6,6 +6,7 @@
 	import { RoomOffline } from '#lib/features/room/index.ts';
 	import { startGuestVisit } from '#lib/features/account/index.ts';
 	import { i18n } from '#lib/i18n/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -51,7 +52,12 @@
 {#if data.room && open && visit === 'failed'}
 	<SiteHeader />
 	<main class="flex justify-center px-4 pt-6 pb-16">
-		<p role="alert" class="text-red-600">{i18n.t.onboarding.failed}</p>
+		<div class="flex flex-col items-center gap-3">
+			<p role="alert" class="text-red-600">{i18n.t.onboarding.failed}</p>
+			<Button variant="secondary" onclick={() => (visit = 'none')}>
+				{i18n.t.roomOffline.tryAgain}
+			</Button>
+		</div>
 	</main>
 {:else if data.room && open && !ready}
 	<SiteHeader />
