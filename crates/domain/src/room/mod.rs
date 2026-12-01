@@ -174,18 +174,31 @@ impl Room {
             || self.idle_voice().is_some()
     }
 
-    /// The oldest voice of someone who neither asked to join nor has a seat (never the
-    /// room's owner): recorded and left unused, its slot goes to the next person who needs
-    /// one, so nobody holds a room's voices without coming in.
+    /// The voice that gives way when the room's voices are full: never the owner's, nor of
+    /// anyone let in or seated. First the oldest of someone who never asked to join (or was
+    /// denied), then the oldest of someone still waiting: nobody keeps others from recording
+    /// just by waiting.
     fn idle_voice(&self) -> Option<usize> {
-        let asked = |account: &AccountId| {
+        let status = |account: &AccountId| {
             self.requests
                 .iter()
-                .any(|r| r.account == *account && r.status != RequestStatus::Denied)
+                .filter(|r| r.account == *account)
+                .map(|r| r.status)
+                .find(|status| *status != RequestStatus::Denied)
         };
-        self.voices.iter().position(|(owner, _)| {
-            !self.seats.is_owner(owner) && !asked(owner) && self.seats.identity_of(owner).is_none()
-        })
+        let unused = |account: &AccountId, waiting_counts: bool| {
+            !self.seats.is_owner(account)
+                && self.seats.identity_of(account).is_none()
+                && match status(account) {
+                    None => true,
+                    Some(RequestStatus::Pending) => waiting_counts,
+                    Some(_) => false,
+                }
+        };
+        let voices = || self.voices.iter().map(|(owner, _)| owner);
+        voices()
+            .position(|owner| unused(owner, false))
+            .or_else(|| voices().position(|owner| unused(owner, true)))
     }
 
     #[must_use]

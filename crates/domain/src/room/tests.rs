@@ -116,8 +116,8 @@ fn voices_belong_to_whoever_recorded_them_and_are_capped() {
     let mut room = room();
     let ana = AccountId::from_parts(1, [1; 10]);
     let bob = AccountId::from_parts(2, [2; 10]);
-    // Everyone here asked to join: their voices are in use, none idle.
-    room.knock(request_of(ana)).unwrap();
+    // Everyone here was let in: their voices are in use, none gives way.
+    room.knock(admitted(ana)).unwrap();
     room.register_voice(ana, "v1".to_owned()).unwrap();
     assert!(room.has_voice_of(&ana, "v1"));
     assert!(!room.has_voice_of(&bob, "v1"));
@@ -125,7 +125,7 @@ fn voices_belong_to_whoever_recorded_them_and_are_capped() {
     for n in 1..Room::MAX_VOICES {
         let seed = u8::try_from(n).unwrap() + 10;
         let caller = AccountId::from_parts(3, [seed; 10]);
-        room.knock(request_of(caller)).unwrap();
+        room.knock(admitted(caller)).unwrap();
         room.register_voice(caller, format!("v{}", n + 1)).unwrap();
     }
     assert_eq!(
@@ -210,4 +210,25 @@ fn a_denied_request_holds_no_voice() {
         room.register_voice(account, format!("v{seed}")).unwrap();
     }
     assert!(room.has_voice_capacity_for(&AccountId::from_parts(6, [6; 10])));
+}
+
+#[test]
+fn waiting_with_a_voice_never_keeps_others_from_recording() {
+    let mut room = room();
+    for seed in 0..10 {
+        let account = AccountId::from_parts(5, [seed; 10]);
+        room.knock(request_of(account)).unwrap();
+        room.register_voice(account, format!("v{seed}")).unwrap();
+    }
+    let late = AccountId::from_parts(6, [6; 10]);
+    assert!(room.has_voice_capacity_for(&late));
+    room.register_voice(late, "late".to_owned()).unwrap();
+    // The one waiting longest made way.
+    assert!(room.voice_of(&AccountId::from_parts(5, [0; 10])).is_none());
+}
+
+fn admitted(account: AccountId) -> JoinRequest {
+    let mut request = request_of(account);
+    request.status = RequestStatus::Admitted;
+    request
 }
