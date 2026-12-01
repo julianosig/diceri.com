@@ -60,6 +60,8 @@ impl Room {
     pub const DEFAULT_MAX_PARTICIPANTS: u8 = 2;
     /// Caps lobby spam from a leaked link.
     pub const MAX_PENDING_REQUESTS: usize = 20;
+    /// Of those, how many may come from one network's guests (ADR 0019).
+    pub const MAX_PENDING_PER_NETWORK: usize = 3;
     /// Caps the voices a room holds. Above the seats a room remembers (plus its owner), so
     /// a voice that is not someone's seat can always give way: a full room never keeps a
     /// newcomer from recording. Clones themselves are bounded per account and per guest.
@@ -138,6 +140,23 @@ impl Room {
         }
         self.requests.push(request);
         Ok(())
+    }
+
+    /// Adds a join request from one of a network's guests, `peers` being the others of that
+    /// network: refused while they already wait with `MAX_PENDING_PER_NETWORK` requests here.
+    pub fn knock_among(
+        &mut self,
+        request: JoinRequest,
+        peers: &[AccountId],
+    ) -> Result<(), RoomRuleError> {
+        let waiting = self
+            .pending()
+            .filter(|r| peers.contains(&r.account))
+            .count();
+        if waiting >= Self::MAX_PENDING_PER_NETWORK {
+            return Err(RoomRuleError::TooManyPending);
+        }
+        self.knock(request)
     }
 
     pub fn pending(&self) -> impl Iterator<Item = &JoinRequest> {

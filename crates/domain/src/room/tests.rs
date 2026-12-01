@@ -255,3 +255,17 @@ fn let_in_without_coming_in_gives_way_last() {
     newcomer_records(&mut room);
     assert!(voice_of(&room, 0).is_none());
 }
+
+#[test]
+fn one_networks_guests_wait_with_only_a_few_requests() {
+    let mut room = room();
+    let peers: Vec<AccountId> = (0..5).map(|n| AccountId::from_parts(7, [n; 10])).collect();
+    for peer in &peers[..Room::MAX_PENDING_PER_NETWORK] {
+        room.knock_among(request_of(*peer), &peers).unwrap();
+    }
+    let next = request_of(peers[Room::MAX_PENDING_PER_NETWORK]);
+    assert_eq!(
+        room.knock_among(next, &peers),
+        Err(RoomRuleError::TooManyPending)
+    );
+}
