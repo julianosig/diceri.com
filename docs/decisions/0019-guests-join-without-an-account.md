@@ -36,11 +36,13 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
   (a guest in a call then has to join again).
 - A visit lasts six hours, and at least three hours after the guest was last given call
   credentials, so it never ends during a call.
-- At most 10,000 guests at once, and 5 per network (the same keyed hash as sign-ups), so
-  one network cannot take everyone's places or fill a room's voices; a visit records at most
-  5 voices and a network 10 an hour (each costs recognition and a clone), and guests'
-  recordings take at most 512 MiB of memory in all; a person holds one join request per room
-  (asking again replaces it), and a visit that ends withdraws its waiting requests.
+- At most 10,000 guests at once, and 20 per network (an office or school shares one address;
+  told apart by the same keyed hash as sign-ups, or without `DICERI_NETWORK_KEY` by a key made
+  up at startup, as guests' networks are never stored), so one network cannot take everyone's
+  places or fill a room's voices; a visit records at most 5 voices and a network 30 an hour
+  (each costs recognition and a clone), and guests' recordings take at most 512 MiB of memory
+  in all (a refused upload is never charged); a person holds one join request per room (asking
+  again replaces it), and a visit that ends withdraws its requests.
 - A guest may ask to join (knock) and record a voice, as an account does. Opening a room
   and everything under `/accounts` stay for accounts.
 - A guest's recording and clone are kept like an account's (ADR 0015/0017) but in memory, so
