@@ -170,7 +170,20 @@ impl Room {
     /// Whether `account` can register a voice: a free slot, or the one it already has.
     #[must_use]
     pub fn has_voice_capacity_for(&self, account: &AccountId) -> bool {
-        self.has_voice_capacity() || self.voices.iter().any(|(owner, _)| owner == account)
+        self.has_voice_capacity()
+            || self.voices.iter().any(|(owner, _)| owner == account)
+            || self.idle_voice().is_some()
+    }
+
+    /// The oldest voice of someone who neither asked to join nor has a seat (never the
+    /// room's owner): recorded and left unused, its slot goes to the next person who needs
+    /// one, so nobody holds a room's voices without coming in.
+    fn idle_voice(&self) -> Option<usize> {
+        self.voices.iter().position(|(owner, _)| {
+            !self.seats.is_owner(owner)
+                && !self.has_request_of(owner)
+                && self.seats.identity_of(owner).is_none()
+        })
     }
 
     #[must_use]
@@ -187,7 +200,8 @@ impl Room {
     ) -> Result<(), RoomRuleError> {
         self.voices.retain(|(owner, _)| *owner != account);
         if !self.has_voice_capacity() {
-            return Err(RoomRuleError::TooManyVoices);
+            let idle = self.idle_voice().ok_or(RoomRuleError::TooManyVoices)?;
+            self.voices.remove(idle);
         }
         self.voices.push((account, voice_id));
         Ok(())

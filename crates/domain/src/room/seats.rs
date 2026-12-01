@@ -34,6 +34,10 @@ impl Seats {
         self.owner = Some(owner);
     }
 
+    pub(crate) fn is_owner(&self, account: &AccountId) -> bool {
+        self.owner == Some(*account)
+    }
+
     pub(crate) fn owner_identity(&self) -> Option<&str> {
         self.identity_of(&self.owner?)
     }

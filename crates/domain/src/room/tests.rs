@@ -116,14 +116,17 @@ fn voices_belong_to_whoever_recorded_them_and_are_capped() {
     let mut room = room();
     let ana = AccountId::from_parts(1, [1; 10]);
     let bob = AccountId::from_parts(2, [2; 10]);
+    // Everyone here asked to join: their voices are in use, none idle.
+    room.knock(request_of(ana)).unwrap();
     room.register_voice(ana, "v1".to_owned()).unwrap();
     assert!(room.has_voice_of(&ana, "v1"));
     assert!(!room.has_voice_of(&bob, "v1"));
     assert!(!room.has_voice_of(&ana, "someone-elses"));
     for n in 1..Room::MAX_VOICES {
         let seed = u8::try_from(n).unwrap() + 10;
-        room.register_voice(AccountId::from_parts(3, [seed; 10]), format!("v{}", n + 1))
-            .unwrap();
+        let caller = AccountId::from_parts(3, [seed; 10]);
+        room.knock(request_of(caller)).unwrap();
+        room.register_voice(caller, format!("v{}", n + 1)).unwrap();
     }
     assert_eq!(
         room.register_voice(bob, "extra".to_owned()),
@@ -171,4 +174,27 @@ fn a_withdrawn_request_frees_its_place() {
     room.knock(waiting).unwrap();
     room.withdraw_requests_of(&account);
     assert_eq!(room.pending().count(), 0);
+}
+
+#[test]
+fn a_voice_nobody_came_in_with_gives_its_slot_to_the_next() {
+    let mut room = room();
+    for seed in 0..10 {
+        room.register_voice(AccountId::from_parts(5, [seed; 10]), format!("v{seed}"))
+            .unwrap();
+    }
+    // The first one knocked: it keeps its voice; the second never did, and makes way.
+    room.knock(request_of(AccountId::from_parts(5, [0; 10])))
+        .unwrap();
+    let late = AccountId::from_parts(6, [6; 10]);
+    assert!(room.has_voice_capacity_for(&late));
+    room.register_voice(late, "late".to_owned()).unwrap();
+    assert!(room.voice_of(&AccountId::from_parts(5, [0; 10])).is_some());
+    assert!(room.voice_of(&AccountId::from_parts(5, [1; 10])).is_none());
+}
+
+fn request_of(account: AccountId) -> JoinRequest {
+    let mut request = request(99);
+    request.account = account;
+    request
 }
