@@ -229,13 +229,13 @@ impl AdmissionService {
     }
 
     /// Polled by the waiting guest; issues media credentials once admitted.
-    /// Where `request_id` stands, for its holder only; changes nothing.
+    /// Where `request_id` stands, and whose it is, for its holder only; changes nothing.
     pub async fn request_status(
         &self,
         code: &RoomCode,
         request_id: &RequestId,
         key: &AccessKey,
-    ) -> Result<RequestStatus, AdmissionError> {
+    ) -> Result<(RequestStatus, AccountId), AdmissionError> {
         let room = self.load(code).await?;
         let request = room.request(request_id).ok_or(AdmissionError::NotFound)?;
         if &request.key != key {
@@ -243,7 +243,7 @@ impl AdmissionService {
         }
         // An ended call is said so first: nothing is reserved for it.
         room.ensure_open()?;
-        Ok(request.status)
+        Ok((request.status, request.account))
     }
 
     pub async fn outcome(

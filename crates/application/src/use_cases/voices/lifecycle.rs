@@ -18,13 +18,12 @@ pub(super) struct AccountLocks(std::sync::Mutex<HashMap<AccountId, Arc<tokio::sy
 
 impl AccountLocks {
     pub(super) async fn lock(&self, account: &AccountId) -> tokio::sync::OwnedMutexGuard<()> {
-        let lock = self
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entry(*account)
-            .or_default()
-            .clone();
+        let lock = {
+            let mut locks = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            // Locks nobody holds or waits for go: the map never outgrows who is active.
+            locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+            locks.entry(*account).or_default().clone()
+        };
         lock.lock_owned().await
     }
 }

@@ -23,8 +23,10 @@ pub async fn run_meter(
     loop {
         tokio::select! {
             _ = every_minute.tick() => {
+                // Apart from charging: slow voice deletions never hold the meter up.
+                let guests = guests.clone();
+                tokio::spawn(async move { guests.sweep().await });
                 metering.tick().await;
-                guests.sweep().await;
             }
             changed = stop.changed() => {
                 if changed.is_err() || *stop.borrow() {

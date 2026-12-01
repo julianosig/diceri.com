@@ -90,7 +90,7 @@ pub(crate) async fn outcome(
     let (code, request_id) = (parse_room_code(&code)?, parse_request_id(&request_id)?);
     // Credentials for the call hold (or renew) its place in the service's capacity, as for
     // its host, checked before the guest takes a seat: a guest refused here holds nothing.
-    let status = state
+    let (status, caller) = state
         .admission
         .request_status(&code, &request_id, &key)
         .await?;
@@ -101,6 +101,12 @@ pub(crate) async fn outcome(
         RequestStatus::Denied => return Ok(Json(KnockOutcome::Denied.into())),
         RequestStatus::Admitted => {}
     }
+    // A guest whose visit ended (declined, signed up, ran out) gets no more credentials; one
+    // still visiting keeps their visit for the call (ADR 0019).
+    if state.guests.has_ended(&caller) {
+        return Err(ApiError::Forbidden);
+    }
+    state.guests.in_call(&caller);
     state
         .metering
         .admit_owner_of(&state.rooms.get(&code).await?)

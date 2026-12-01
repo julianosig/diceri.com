@@ -319,12 +319,8 @@ async fn a_guests_voice_is_kept_apart_and_reused_for_the_visit() {
         .record_for(&room_id, &guest, recording(true))
         .await
         .unwrap();
-    // Named like a call's clone, so a forgotten one is swept as an orphan.
-    assert!(
-        voice
-            .0
-            .starts_with(&format!("{}guest-", clone_name_prefix("test")))
-    );
+    // Named apart: deleted all together when the API starts.
+    assert!(voice.0.starts_with(&guest_clone_prefix("test")));
     assert!(guests.has(&guest).await.unwrap());
     assert!(!accounts.has(&guest).await.unwrap());
     // A reload reuses it.
@@ -346,6 +342,7 @@ async fn signing_up_hands_the_guests_recording_to_the_account() {
         .await
         .unwrap();
     service.hand_over(&guest, &ana).await.unwrap();
+    service.forget_guest(&guest).await.unwrap();
     assert!(accounts.has(&ana).await.unwrap());
     assert!(!guests.has(&guest).await.unwrap());
     // The account's own clone is made from it in its next call.
@@ -355,7 +352,7 @@ async fn signing_up_hands_the_guests_recording_to_the_account() {
 
 #[tokio::test]
 async fn a_guest_who_declines_is_forgotten() {
-    let (service, _, room_id) = setup().await;
+    let (service, rooms, room_id) = setup().await;
     let (service, accounts, guests) = with_both_stores(service);
     let guest = AccountId::from_parts(7, [7; 10]);
     service
@@ -366,4 +363,7 @@ async fn a_guest_who_declines_is_forgotten() {
     service.forget_guest(&guest).await.unwrap();
     assert!(!guests.has(&guest).await.unwrap());
     assert!(!accounts.has(&guest).await.unwrap());
+    // Its place among the room's voices is free again.
+    let room = rooms.find_by_code(&room_id).await.unwrap().unwrap();
+    assert_eq!(room.voice_of(&guest), None);
 }

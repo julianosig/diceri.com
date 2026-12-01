@@ -35,6 +35,17 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let state = AppState::from_config(&config).await?;
+    // Guests do not outlive the API (ADR 0019): clones of an earlier run's guests go.
+    if let Some(voices) = state.voices.clone() {
+        tokio::spawn(async move {
+            match voices.delete_guest_clones().await {
+                Ok(deleted) => {
+                    tracing::info!(deleted, "guest voice clones of an earlier run deleted");
+                }
+                Err(error) => tracing::warn!(%error, "guest voice clones not deleted"),
+            }
+        });
+    }
     // The call meter runs beside the server and stops with it (tracked, not detached).
     let (stop_meter, meter_stops) = tokio::sync::watch::channel(false);
     let meter = tokio::spawn(run_meter(

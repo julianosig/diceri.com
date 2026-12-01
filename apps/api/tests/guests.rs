@@ -117,3 +117,35 @@ async fn signing_up_after_the_call_keeps_the_guests_voice() {
         StatusCode::UNAUTHORIZED
     );
 }
+
+#[tokio::test]
+async fn a_guest_whose_visit_ended_gets_no_more_credentials() {
+    let app = app(true);
+    let (code, _) = support::create_room_with(&app, json!({ "entry": "open" })).await;
+    let guest = start_guest(&app).await;
+    let uri = format!("/api/v1/rooms/{code}/requests");
+    let (status, _, knock) = exchange(
+        &app,
+        "POST",
+        &uri,
+        &headers(None, Some(&guest)),
+        Some(profile()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let outcome = format!("{uri}/{}", knock["requestId"].as_str().unwrap());
+    let key = knock["requestKey"].as_str().unwrap();
+    let (status, _, _) = exchange(&app, "GET", &outcome, &headers(Some(key), None), None).await;
+    assert_eq!(status, StatusCode::OK);
+
+    exchange(
+        &app,
+        "DELETE",
+        "/api/v1/guests/me",
+        &headers(None, Some(&guest)),
+        None,
+    )
+    .await;
+    let (status, _, _) = exchange(&app, "GET", &outcome, &headers(Some(key), None), None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}

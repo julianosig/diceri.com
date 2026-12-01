@@ -22,6 +22,13 @@ pub fn account_clone_prefix(deployment: &str) -> String {
     format!("diceri-account-{deployment}-")
 }
 
+/// Guests' clones (ADR 0019) are `diceri-guest-<deployment>-…`: kept apart from both, and
+/// all deleted when the API starts (guests do not outlive it).
+#[must_use]
+pub fn guest_clone_prefix(deployment: &str) -> String {
+    format!("diceri-guest-{deployment}-")
+}
+
 /// Bounds on an uploaded sample: 5–15 s of 16 kHz mono 16-bit WAV is 160–480 KiB.
 const MIN_SAMPLE_BYTES: usize = 8 * 1024;
 const MAX_SAMPLE_BYTES: usize = 5 * 1024 * 1024;
@@ -73,6 +80,7 @@ pub struct VoiceService {
     name_prefix: String,
     /// Account clones (ADR 0017) are named apart, so the per-call orphan sweep leaves them.
     account_prefix: String,
+    guest_prefix: String,
     /// Where each account's recording is kept (ADR 0015); `None`: not kept.
     samples: Option<(Arc<dyn VoiceSampleStore>, Arc<dyn Clock>)>,
     /// Where guests' recordings are kept for their visit (ADR 0019, in memory).
@@ -104,6 +112,7 @@ impl VoiceService {
             recognizer,
             name_prefix: clone_name_prefix(deployment),
             account_prefix: account_clone_prefix(deployment),
+            guest_prefix: guest_clone_prefix(deployment),
             samples: None,
             guest_samples: None,
             locks: Arc::default(),

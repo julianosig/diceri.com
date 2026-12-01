@@ -6,7 +6,10 @@
 //! | POST | `/guests` | — (starts a visit; reuses a valid one) |
 //! | DELETE | `/guests/me` | guest cookie ("no thanks": forgets the visit and its voice) |
 
-use axum::extract::{FromRequestParts, State};
+use std::net::SocketAddr;
+
+use axum::Extension;
+use axum::extract::{ConnectInfo, FromRequestParts, State};
 use axum::http::header::SET_COOKIE;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
@@ -41,13 +44,23 @@ pub(crate) fn guest_of(headers: &HeaderMap, state: &AppState) -> Option<AccountI
 /// Starts a visit, or keeps the one this browser already has.
 pub(crate) async fn start(
     State(state): State<AppState>,
+    connect: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, ApiError> {
     if guest_of(&headers, &state).is_some() {
         return Ok(StatusCode::OK.into_response());
     }
-    let (guest, key) = state.guests.start().map_err(|error| match error {
+    // Told apart like sign-ups (a keyed hash, never the address); in-process tests have no
+    // peer.
+    let peer = connect.map(|Extension(ConnectInfo(addr))| addr.ip());
+    let network = state
+        .signup_networks
+        .as_ref()
+        .and_then(|networks| networks.of(&headers, peer))
+        .map(|network| network.id);
+    let (guest, key) = state.guests.start(network).map_err(|error| match error {
         GuestError::Full => ApiError::Unavailable("too many guests right now; try again soon"),
+        GuestError::NetworkFull => ApiError::TooManyRequests(error.to_string()),
     })?;
     tracing::info!(guest_id = %guest, "guest visit started");
     let cookie = guest_cookie(Some(&key), state.secure_cookies);

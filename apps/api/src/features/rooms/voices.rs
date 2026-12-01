@@ -51,6 +51,11 @@ pub(crate) async fn record_voice(
     let voice = voices
         .record_for(&parse_room_code(&code)?, &caller.id, sample)
         .await?;
+    // A visit that ended while this recording ran: its voice must not outlive it.
+    if caller.is_guest && !state.guests.is_live(&caller.id) {
+        let _ = state.guests.forget(&caller.id).await;
+        return Err(ApiError::Unauthorized);
+    }
     tracing::info!(caller_id = %caller.id, "voice recorded");
     Ok((
         StatusCode::CREATED,
