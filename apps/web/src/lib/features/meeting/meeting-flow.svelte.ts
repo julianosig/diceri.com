@@ -38,6 +38,8 @@ export class MeetingFlow {
 	/** This person joined from another tab or device, which ended the call in this one. */
 	movedElsewhere = $state(false);
 	#stopAnnouncing: (() => void) | undefined;
+	/** Whether the other tabs have answered (or had their moment to). */
+	#askedTabs = $state(false);
 	/** When the owner's plan ends this call (ms since epoch), once it has started. */
 	deadline = $state<number | undefined>();
 	/** Bumped by every host join and by leaving: an older join that finishes late is ignored. */
@@ -65,12 +67,17 @@ export class MeetingFlow {
 		// A reload of the tab that was in the call finds no other tab: nothing answers.
 		void inCallElsewhere(roomId).then((elsewhere) => {
 			if (this.phase === 'prejoin') this.elsewhere = elsewhere;
+			this.#askedTabs = true;
 		});
 	}
 
-	/** This tab was in this call before a reload: pre-join joins again by itself. */
+	/**
+	 * This tab was in this call before a reload: pre-join joins again by itself. A duplicated
+	 * tab carries the same memory, so the other tabs are asked first: when one of them is in
+	 * the call, this is no reload and nothing joins by itself.
+	 */
 	get resuming(): boolean {
-		return this.phase === 'prejoin' && wasInCall(this.roomId);
+		return this.phase === 'prejoin' && this.#askedTabs && !this.elsewhere && wasInCall(this.roomId);
 	}
 
 	get isHost(): boolean {

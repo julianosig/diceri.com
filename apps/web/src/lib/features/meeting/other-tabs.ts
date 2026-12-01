@@ -33,7 +33,7 @@ export function announceInCall(room: string): () => void {
 }
 
 /** Whether another tab of this browser is in `room`'s call (it answers within a moment). */
-export function inCallElsewhere(room: string, waitMs = 400): Promise<boolean> {
+export function inCallElsewhere(room: string, waitMs = 250): Promise<boolean> {
 	const channel = open();
 	if (!channel) return Promise.resolve(false);
 	return new Promise((resolve) => {
