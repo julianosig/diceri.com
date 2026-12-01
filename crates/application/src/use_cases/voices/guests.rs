@@ -9,7 +9,28 @@ use diceri_domain::AccountId;
 use super::{VoiceError, VoiceService};
 use crate::ports::{Clock, VoiceId, VoiceSampleStore};
 
+/// Whether someone may still record (checked once their turn comes).
+pub(super) type Allowed = Arc<dyn Fn(&AccountId) -> bool + Send + Sync>;
+
 impl VoiceService {
+    /// Records only for those `allowed` still says may, checked once their turn comes: a
+    /// guest whose visit ended while waiting gets no clone.
+    #[must_use]
+    pub fn only_while(
+        mut self,
+        allowed: impl Fn(&AccountId) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        self.allowed = Some(Arc::new(allowed));
+        self
+    }
+
+    pub(super) fn ensure_allowed(&self, account: &AccountId) -> Result<(), VoiceError> {
+        match &self.allowed {
+            Some(allowed) if !allowed(account) => Err(VoiceError::NotFound),
+            _ => Ok(()),
+        }
+    }
+
     /// Keeps guests' recordings in `store` (in memory) while their visit lasts.
     #[must_use]
     pub fn with_guest_samples(

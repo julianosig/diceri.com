@@ -19,13 +19,13 @@ pub const GUEST_TTL_MS: u64 = 6 * 60 * 60 * 1000;
 const IN_CALL_MS: u64 = 3 * 60 * 60 * 1000;
 /// Guests at once, visiting or being cleaned up: bounds what visitors can take in memory.
 pub const MAX_GUESTS: usize = 10_000;
-/// Guests at once from one network (when networks are known): one network cannot take the
-/// places of everyone else, or fill a room's voices and requests alone.
-pub const MAX_GUESTS_PER_NETWORK: usize = 5;
+/// Guests at once from one network: one network cannot take the places of everyone else,
+/// while an office or school behind one address still brings a class of visitors.
+pub const MAX_GUESTS_PER_NETWORK: usize = 20;
 /// Voices a guest may record in one visit: each costs speech recognition and a clone.
 pub const MAX_RECORDINGS_PER_VISIT: u32 = 5;
 /// Voices one network's guests may record in an hour, whatever visits they start.
-pub const MAX_RECORDINGS_PER_NETWORK_HOUR: usize = 10;
+pub const MAX_RECORDINGS_PER_NETWORK_HOUR: usize = 30;
 /// Guests' recordings held in memory at once, in all.
 pub const MAX_GUEST_AUDIO_BYTES: usize = 512 * 1024 * 1024;
 const HOUR_MS: u64 = 60 * 60 * 1000;
@@ -188,9 +188,18 @@ impl GuestService {
         }
     }
 
+    /// The voice service for guests: their recordings kept for the visit, and only while it
+    /// lasts (one ending meanwhile records nothing).
+    #[must_use]
+    pub fn voices(&self) -> Option<VoiceService> {
+        let this = self.clone();
+        let voices = self.voices.as_ref()?.for_guests();
+        Some(voices.only_while(move |guest| this.is_live(guest)))
+    }
+
     /// `guest` is about to record a voice of `bytes`: refused past `MAX_RECORDINGS_PER_VISIT`,
     /// past `MAX_RECORDINGS_PER_NETWORK_HOUR` for their network, or when guests' recordings
-    /// would take more than `MAX_GUEST_AUDIO_BYTES` of memory.
+    /// would take more than `MAX_GUEST_AUDIO_BYTES` of memory (charged once kept: `recorded`).
     pub fn note_recording(&self, guest: &AccountId, bytes: usize) -> Result<(), GuestError> {
         let now = self.clock.now_ms();
         let mut visits = self.lock();
@@ -222,10 +231,16 @@ impl GuestService {
         }
         if let Some(visit) = visits.live.get_mut(guest) {
             visit.recordings += 1;
-            // The larger: a refused upload never lowers what the kept recording is charged.
-            visit.audio_bytes = visit.audio_bytes.max(bytes);
         }
         Ok(())
+    }
+
+    /// `guest`'s recording of `bytes` was kept (it replaced any earlier one): it counts against
+    /// the memory budget from now on. A refused upload is never charged.
+    pub fn recorded(&self, guest: &AccountId, bytes: usize) {
+        if let Some(visit) = self.lock().live.get_mut(guest) {
+            visit.audio_bytes = bytes;
+        }
     }
 
     /// The guest signed up as `account`: the visit ends now, and their recording goes to the

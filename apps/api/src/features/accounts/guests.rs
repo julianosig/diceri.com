@@ -67,7 +67,7 @@ pub(crate) async fn start(
     // peer.
     let peer = connect.map(|Extension(ConnectInfo(addr))| addr.ip());
     let network = state
-        .signup_networks
+        .guest_networks
         .as_ref()
         .and_then(|networks| networks.of(&headers, peer))
         .map(|network| network.id);

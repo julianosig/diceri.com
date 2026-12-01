@@ -17,17 +17,15 @@ use crate::{ApiError, AppState};
 /// Upload limit for a recording (the use case enforces the real bounds).
 pub(crate) const MAX_UPLOAD_BYTES: usize = 6 * 1024 * 1024;
 
-/// The voice service for `caller`: a guest's voice is kept only for their visit (ADR 0019).
+/// The voice service for `caller`: a guest's voice is kept only for their visit, and only
+/// while it lasts (ADR 0019).
 fn voice_service(state: &AppState, caller: Caller) -> Result<VoiceService, ApiError> {
-    let voices = state
-        .voices
-        .as_ref()
-        .ok_or(ApiError::Unavailable("voice cloning not configured"))?;
-    Ok(if caller.is_guest {
-        voices.for_guests()
+    let voices = if caller.is_guest {
+        state.guests.voices()
     } else {
-        voices.clone()
-    })
+        state.voices.clone()
+    };
+    voices.ok_or(ApiError::Unavailable("voice cloning not configured"))
 }
 
 pub(crate) async fn record_voice(
@@ -51,6 +49,7 @@ pub(crate) async fn record_voice(
         .filter(|value| value.starts_with("audio/"))
         .ok_or_else(|| ApiError::Validation("Content-Type must be an audio type".to_owned()))?
         .to_owned();
+    let bytes = body.len();
     let sample = VoiceSample {
         bytes: body.to_vec(),
         content_type,
@@ -62,6 +61,9 @@ pub(crate) async fn record_voice(
     if caller.is_guest && !state.guests.is_live(&caller.id) {
         state.guests.forget(&caller.id);
         return Err(ApiError::Unauthorized);
+    }
+    if caller.is_guest {
+        state.guests.recorded(&caller.id, bytes);
     }
     tracing::info!(caller_id = %caller.id, "voice recorded");
     Ok((

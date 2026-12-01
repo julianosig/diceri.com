@@ -88,6 +88,8 @@ pub struct VoiceService {
     /// One voice operation at a time per account: a recording finishing while "Delete my
     /// voice" runs (another tab) must not leave a clone nobody tracks.
     locks: Arc<AccountLocks>,
+    /// Who may still record (a guest whose visit is on); `None`: anyone who reached here.
+    allowed: Option<Allowed>,
 }
 
 impl std::fmt::Debug for VoiceService {
@@ -116,6 +118,7 @@ impl VoiceService {
             samples: None,
             guest_samples: None,
             locks: Arc::default(),
+            allowed: None,
         }
     }
 
@@ -151,6 +154,7 @@ impl VoiceService {
         // still be cut short; once the provider is asked for a clone, it always finishes
         // (kept or deleted, never lost).
         let turn = self.locks.lock(&account).await;
+        self.ensure_allowed(&account)?;
         let checked = self.checked_room(code, &account, &sample).await?;
         let previous = match &self.samples {
             Some((samples, _)) => samples.kept_clone(&account).await?,
@@ -206,6 +210,7 @@ impl VoiceService {
         let (this, account) = (self.clone(), *account);
         // Everything before the provider call can still be cut short.
         let turn = self.locks.lock(&account).await;
+        self.ensure_allowed(&account)?;
         if let Some(kept) = samples
             .kept_clone(&account)
             .await?
@@ -377,6 +382,7 @@ mod checks;
 mod guests;
 mod lifecycle;
 
+use guests::Allowed;
 use lifecycle::{AccountLocks, discard_with_retries, to_completion};
 
 #[cfg(test)]

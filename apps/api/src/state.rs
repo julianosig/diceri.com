@@ -50,6 +50,8 @@ pub struct AppState {
     pub secure_cookies: bool,
     /// One account per network; `None` when not enforced (no key configured).
     pub(crate) signup_networks: Option<SignupNetworks>,
+    /// Guests' networks (ADR 0019), always told apart when configured from the environment.
+    pub(crate) guest_networks: Option<SignupNetworks>,
     /// Joining needs a recorded voice (only when voice cloning is configured).
     pub voice_required: bool,
     /// Signed reports from the media server (ADR 0018); `None` without a media server.
@@ -67,6 +69,26 @@ impl AppState {
         ip_header: Option<axum::http::HeaderName>,
     ) -> Self {
         self.signup_networks = Some(SignupNetworks::new(key, max_accounts, ip_header));
+        self
+    }
+
+    /// Tells networks apart: for sign-ups only with `DICERI_NETWORK_KEY` (their hashes are
+    /// stored), for guests always (in memory only: without the key, one made up at startup).
+    fn with_networks(mut self, config: &Config) -> Self {
+        let header: Option<axum::http::HeaderName> = config
+            .client_ip_header
+            .as_deref()
+            .and_then(|name| name.parse().ok());
+        let guest_key = config.network_key.clone().unwrap_or_else(|| {
+            let random = diceri_domain::AccessKey::from_random_bytes(OsRandom.random_128());
+            secrecy::SecretString::from(random.expose().to_owned())
+        });
+        let guests = SignupNetworks::new(guest_key, config.accounts_per_network, header.clone());
+        self.guest_networks = Some(guests);
+        if let Some(key) = config.network_key.clone() {
+            return self.limit_accounts_per_network(key, config.accounts_per_network, header);
+        }
+        tracing::warn!("DICERI_NETWORK_KEY unset: accounts per network are not limited");
         self
     }
 
@@ -105,15 +127,7 @@ impl AppState {
             .with_limits(config.plans, config.capacity);
         state.secure_cookies = config.secure_cookies;
         state.voice_required = config.voice_required && state.voices.is_some();
-        if let Some(key) = config.network_key.clone() {
-            let header = config
-                .client_ip_header
-                .as_deref()
-                .and_then(|name| name.parse().ok());
-            state = state.limit_accounts_per_network(key, config.accounts_per_network, header);
-        } else {
-            tracing::warn!("DICERI_NETWORK_KEY unset: accounts per network are not limited");
-        }
+        state = state.with_networks(config);
         if let Some(livekit) = &config.livekit {
             state = state.with_livekit(livekit);
         }
@@ -175,6 +189,7 @@ impl AppState {
             ),
             secure_cookies: false,
             signup_networks: None,
+            guest_networks: None,
             voice_required: false,
             media_events: None,
             admission: AdmissionService::new(repository, random, ids, media),

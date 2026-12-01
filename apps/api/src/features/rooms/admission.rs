@@ -117,6 +117,10 @@ pub(crate) async fn outcome(
         .await?;
     // A decision is final: the request is still admitted here.
     let outcome = state.admission.outcome(&code, &request_id, &key).await?;
+    // Checked again: a guest may have ended their visit while the call was being prepared.
+    if !state.guests.admit_to_call(&caller) {
+        return Err(ApiError::Forbidden);
+    }
     Ok(Json(outcome.into()))
 }
 
