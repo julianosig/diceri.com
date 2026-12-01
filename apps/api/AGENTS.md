@@ -58,7 +58,7 @@ in responses.
 | `DICERI_LIVEKIT_URL` | unset | LiveKit project URL (`wss://...`); unset disables joining (503) |
 | `DICERI_LIVEKIT_API_KEY` | unset | LiveKit API key |
 | `DICERI_LIVEKIT_API_SECRET` | unset | LiveKit API secret (secret) |
-| `DICERI_FREE_CALL_MINUTES` | `60` | longest call on the free plan (everyone's default) |
+| `DICERI_FREE_CALL_MINUTES` | `60` | longest call on the free plan (everyone's default); every plan's must be under 180, how long a guest's visit is kept into a call (ADR 0019) |
 | `DICERI_FREE_DAILY_MINUTES` | `60` | call minutes per account per UTC day on the free plan (same as the month: no daily limit) |
 | `DICERI_FREE_MONTHLY_MINUTES` | `60` | call minutes per account per UTC month on the free plan |
 | `DICERI_FREE_PARTICIPANTS` | `2` | people at once in a call on the free plan, 1 to 10 (same for `PRO`, `TEAM`); newcomers to a full call are refused with 429 `limit: "full"` |

@@ -35,7 +35,8 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
   API's memory only, never on disk, like the rooms' host and request keys; a restart ends them
   (a guest in a call then has to join again).
 - A visit lasts six hours, and at least three hours after the guest was last given call
-  credentials, so it never ends during a call.
+  credentials, so it never ends during a call (plans cannot allow calls that long). An attempt
+  that gets no credentials does not prolong it.
 - At most 10,000 guests at once, and 20 per network (an office or school shares one address;
   told apart by the same keyed hash as sign-ups, or without `DICERI_NETWORK_KEY` by a key made
   up at startup, as guests' networks are never stored), so one network cannot take everyone's
