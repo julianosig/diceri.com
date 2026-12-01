@@ -26,19 +26,29 @@
 		header?: Snippet;
 		/** Called once the call itself starts (after pre-join or waiting). */
 		oncall?: () => void;
-		/** Joining as a guest (no account, ADR 0019): an account is offered after the call. */
+		/** Joining without a known account: a guest visit (ADR 0019) is renewed on rejoin. */
+		visitor?: boolean;
+		/** Known to be signed out: an account is offered after the call. */
 		guest?: boolean;
 	}
 
-	let { room, hostKey, meetingUrl, header, oncall, guest = false }: Props = $props();
+	let {
+		room,
+		hostKey,
+		meetingUrl,
+		header,
+		oncall,
+		visitor = false,
+		guest = false
+	}: Props = $props();
 
 	let rejoinFailed = $state(false);
 
-	/** Back to pre-join; a guest who declined the account starts a new visit first. */
+	/** Back to pre-join; a visitor (who may have declined the account) renews the visit. */
 	async function rejoin(): Promise<void> {
 		rejoinFailed = false;
 		try {
-			if (guest) await startGuestVisit();
+			if (visitor) await startGuestVisit();
 			flow.phase = 'prejoin';
 		} catch {
 			rejoinFailed = true;

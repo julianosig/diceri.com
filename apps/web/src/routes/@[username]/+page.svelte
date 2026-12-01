@@ -37,7 +37,13 @@
 
 {#if data.room && open}
 	{#key data.room.code}
-		<MeetingFlow room={data.room} hostKey={undefined} meetingUrl={page.url.href} guest={data.guest}>
+		<MeetingFlow
+			room={data.room}
+			hostKey={undefined}
+			meetingUrl={page.url.href}
+			visitor={data.visitor}
+			guest={data.guest}
+		>
 			{#snippet header()}<SiteHeader />{/snippet}
 		</MeetingFlow>
 	{/key}

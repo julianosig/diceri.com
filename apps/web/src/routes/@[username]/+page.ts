@@ -19,14 +19,14 @@ export const load: PageLoad = async ({ params, fetch }) => {
 	try {
 		const room = await getUserRoom(username, fetch);
 		// A room is live for visitors once someone is in its call (`people` unknown: live).
-		const live = room.people !== 0;
-		const guest = live && account === null;
 		// Signed out, or could not tell: a visit lets them in either way (an account, if there
 		// is one, still comes first at the API). Only a known guest is offered an account.
-		if (live && !account) await startGuestVisit(fetch);
-		return { username, room, profile: null, guest };
+		const visitor = room.people !== 0 && !account;
+		if (visitor) await startGuestVisit(fetch);
+		return { username, room, profile: null, visitor, guest: visitor && account === null };
 	} catch (cause) {
 		if (!(cause instanceof ApiError && cause.status === 404)) throw cause;
-		return { username, room: null, profile: await getUserProfile(username, fetch), guest: false };
+		const profile = await getUserProfile(username, fetch);
+		return { username, room: null, profile, visitor: false, guest: false };
 	}
 };
