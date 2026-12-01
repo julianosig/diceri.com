@@ -96,7 +96,10 @@ after the bake-off (ADR 0005) without touching use cases:
 
 ## Accounts, rooms and addresses
 
-Everyone signs in to join (ADR 0013): each account owns one room at `/@username`.
+Each account owns one room at `/@username`; its owner signs in to open it. Visitors join
+without an account (ADR 0019): a short-lived guest identity, kept in the API's memory for at
+most six hours, lets them ask to join and record their voice. After the call they are
+offered an account, which keeps that voice; otherwise it is deleted.
 
 | Address | What it does |
 | --- | --- |

@@ -10,8 +10,9 @@ edit wins; nested files only add detail, they never contradict this one.
 
 Diceri is a Google-Meet-inspired app for **video calls with live voice translation**.
 Each account (username + password, no email) owns one room named after it
-(`diceri.com/@username`); everyone who joins a call signs in first
-([ADR 0013](docs/decisions/0013-accounts-to-join-and-per-network-limit.md)). Each listener
+(`diceri.com/@username`); hosts sign in, and visitors join someone's room as guests,
+offered an account after the call
+([ADR 0019](docs/decisions/0019-guests-join-without-an-account.md)). Each listener
 picks the language they want to hear, and the other person's speech is transcribed,
 translated and re-spoken **in the original speaker's own recorded voice** (with explicit
 consent, see §9).
@@ -171,9 +172,10 @@ function-length limits but not from file limits.
   A call's seat is held for the same time, so an unused token never outlives its seat.
 - **Voice cloning requires explicit opt-in** from the speaker for that call, and joining
   requires it: translations are spoken only in the speaker's own recorded voice, never a
-  stock voice (captions only if the clone is refused). Provider clones are deleted when
-  the call ends; the recording itself is kept encrypted with the account until it is
-  deleted (ADR 0015). See [ADR 0006](docs/decisions/0006-voice-cloning-consent.md) and
+  stock voice (captions only if the clone is refused). An account's clone is reused in
+  every call (ADR 0017) and its recording kept encrypted (ADR 0015) until the person deletes
+  them; a guest's live in memory for the visit and are deleted unless they sign up
+  (ADR 0019). See [ADR 0006](docs/decisions/0006-voice-cloning-consent.md) and
   [ADR 0014](docs/decisions/0014-own-voice-required-to-join.md).
 - Never log audio, transcripts or provider API keys. Log ids and timings only.
 - CORS uses an explicit origin allow-list; never `Any`.
