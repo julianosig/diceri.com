@@ -43,6 +43,8 @@
 	}: Props = $props();
 
 	let rejoinFailed = $state(false);
+	/** While a guest declines the account, their visit is ending: rejoining waits. */
+	let declining = $state(false);
 
 	/** Back to pre-join; a visitor (who may have declined the account) renews the visit. */
 	async function rejoin(): Promise<void> {
@@ -133,7 +135,7 @@
 				{/if}
 				<div class="flex gap-3">
 					{#if flow.phase === 'left'}
-						<Button variant="secondary" onclick={rejoin}>
+						<Button variant="secondary" onclick={rejoin} disabled={declining}>
 							{i18n.t.meeting.rejoin}
 						</Button>
 					{/if}
@@ -146,7 +148,7 @@
 					<p role="alert" class="text-sm text-red-600">{i18n.t.onboarding.failed}</p>
 				{/if}
 				{#if guest}
-					<GuestOffer />
+					<GuestOffer ondeclining={(busy: boolean) => (declining = busy)} />
 				{/if}
 				{#if flow.transcript}
 					<TranscriptView transcript={flow.transcript} />

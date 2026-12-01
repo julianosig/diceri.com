@@ -9,17 +9,29 @@
 	 * After a call as a guest (ADR 0019): sign up to keep the voice just recorded, or decline
 	 * and have it deleted at once.
 	 */
+	interface Props {
+		/** Told while declining runs: nothing else may use the visit meanwhile (rejoin). */
+		ondeclining?: (busy: boolean) => void;
+	}
+
+	let { ondeclining }: Props = $props();
 	let declined = $state(false);
+	let declining = $state(false);
 	let failed = $state(false);
 
 	/** Hidden only once the voice is really deleted; otherwise the person can try again. */
 	async function decline(): Promise<void> {
 		failed = false;
+		declining = true;
+		ondeclining?.(true);
 		try {
 			await endGuestVisit();
 			declined = true;
 		} catch {
 			failed = true;
+		} finally {
+			declining = false;
+			ondeclining?.(false);
 		}
 	}
 </script>
@@ -38,7 +50,9 @@
 				<UserPlus class="size-4" aria-hidden="true" />
 				{i18n.t.meeting.guestSignUp}
 			</a>
-			<Button variant="ghost" onclick={decline}>{i18n.t.meeting.guestNoThanks}</Button>
+			<Button variant="ghost" onclick={decline} disabled={declining}>
+				{i18n.t.meeting.guestNoThanks}
+			</Button>
 		</div>
 		{#if failed}
 			<p role="alert" class="mt-3 text-sm text-red-600">{i18n.t.meeting.guestDeclineFailed}</p>
