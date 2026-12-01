@@ -60,9 +60,9 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
 - Without a voice key (development), recordings are not kept for anyone: a guest's clone lasts
   the call like everyone's, and the media agent's startup sweep removes any left behind.
 - A room's voices are capped (10). When they are full, a voice gives its slot to the next
-  person who needs one: first the oldest of someone who never asked to join, then the oldest of
-  someone still waiting (never the owner's, nor of anyone let in or seated), so neither
-  recording nor waiting can keep others out.
+  person who needs one: first the oldest of someone who never asked to join, then of someone
+  still waiting, then of someone let in who never came in (never the owner's, nor of anyone
+  seated), so nobody keeps others from recording without being in the call.
 - The owner's entry policy (host approval by default) remains what protects a room.
 
 ### Consequences
