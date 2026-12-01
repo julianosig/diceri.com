@@ -78,6 +78,17 @@ impl VoiceService {
         Ok(())
     }
 
+    /// The size of the recording kept for `guest` now (0 when none).
+    pub async fn guest_sample_bytes(&self, guest: &AccountId) -> Result<usize, VoiceError> {
+        let Some((store, _)) = &self.guest_samples else {
+            return Ok(0);
+        };
+        Ok(store
+            .find(guest)
+            .await?
+            .map_or(0, |sample| sample.bytes.len()))
+    }
+
     /// Deletes a guest's clone at the provider and drops their recording.
     pub async fn forget_guest(&self, guest: &AccountId) -> Result<(), VoiceError> {
         self.for_guests().delete_saved(guest).await.map(|_| ())

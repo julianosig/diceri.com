@@ -238,13 +238,16 @@ impl GuestService {
         Ok(())
     }
 
-    /// `guest`'s recording of `bytes` was kept (it replaced any earlier one): it counts against
-    /// the memory budget from now on. A refused upload is never charged.
-    pub fn recorded(&self, guest: &AccountId, bytes: usize) {
+    /// `guest`'s upload of `bytes` was kept: its reservation goes, and the visit is charged
+    /// for the recording it holds now, whichever of several uploads that turned out to be.
+    pub async fn recorded(&self, guest: &AccountId, bytes: usize) {
+        let held = match &self.voices {
+            Some(voices) => voices.guest_sample_bytes(guest).await.unwrap_or(bytes),
+            None => bytes,
+        };
         if let Some(visit) = self.lock().live.get_mut(guest) {
             visit.reserved_bytes = visit.reserved_bytes.saturating_sub(bytes);
-            // The larger: uploads side by side may be told apart in any order.
-            visit.audio_bytes = visit.audio_bytes.max(bytes);
+            visit.audio_bytes = held;
         }
     }
 

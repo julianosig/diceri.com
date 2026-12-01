@@ -72,7 +72,7 @@ pub(crate) async fn record_voice(
         return Err(ApiError::Unauthorized);
     }
     if caller.is_guest {
-        state.guests.recorded(&caller.id, bytes);
+        state.guests.recorded(&caller.id, bytes).await;
     }
     tracing::info!(caller_id = %caller.id, "voice recorded");
     Ok((

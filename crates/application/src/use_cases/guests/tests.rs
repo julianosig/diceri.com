@@ -155,8 +155,8 @@ async fn recordings_are_limited_per_visit_and_per_network() {
     );
 }
 
-#[test]
-fn guests_recordings_take_only_so_much_memory() {
+#[tokio::test]
+async fn guests_recordings_take_only_so_much_memory() {
     let f = fixture();
     let (first, _) = f.guests.start(None).unwrap();
     let (second, _) = f.guests.start(None).unwrap();
@@ -173,7 +173,7 @@ fn guests_recordings_take_only_so_much_memory() {
     f.guests.not_recorded(&second, 11);
     // Kept, it holds it for the visit; recording again replaces it once kept.
     f.guests.note_recording(&first, big).unwrap();
-    f.guests.recorded(&first, big);
+    f.guests.recorded(&first, big).await;
     assert_eq!(
         f.guests.note_recording(&second, 11).unwrap_err(),
         GuestError::Full
