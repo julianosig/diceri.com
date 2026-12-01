@@ -38,7 +38,8 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
   credentials, so it never ends during a call.
 - At most 10,000 guests at once, and 5 per network (the same keyed hash as sign-ups), so
   one network cannot take everyone's places or fill a room's voices; a visit records at most
-  5 voices and a network 10 an hour (each costs recognition and a clone); a person holds one join request per room
+  5 voices and a network 10 an hour (each costs recognition and a clone), and guests'
+  recordings take at most 512 MiB of memory in all; a person holds one join request per room
   (asking again replaces it), and a visit that ends withdraws its waiting requests.
 - A guest may ask to join (knock) and record a voice, as an account does. Opening a room
   and everything under `/accounts` stay for accounts.
@@ -54,6 +55,8 @@ the recording, and nothing of the product (own voice, host approval, owner's pla
   guest's clone and recording are deleted.
 - Every ten minutes, and when the API starts, guest clones at the provider that no visit knows
   are deleted (left by a restart or a failed deletion).
+- Without a voice key (development), recordings are not kept for anyone: a guest's clone lasts
+  the call like everyone's, and the media agent's startup sweep removes any left behind.
 - The owner's entry policy (host approval by default) remains what protects a room.
 
 ### Consequences
