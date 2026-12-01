@@ -130,10 +130,10 @@ async fn recordings_are_limited_per_visit_and_per_network() {
     let f = fixture();
     let (id, _) = f.guests.start(None).unwrap();
     for _ in 0..MAX_RECORDINGS_PER_VISIT {
-        f.guests.note_recording(&id).unwrap();
+        f.guests.note_recording(&id, 1_000).unwrap();
     }
     assert_eq!(
-        f.guests.note_recording(&id).unwrap_err(),
+        f.guests.note_recording(&id, 1_000).unwrap_err(),
         GuestError::TooManyRecordings
     );
 
@@ -142,7 +142,7 @@ async fn recordings_are_limited_per_visit_and_per_network() {
     while recorded < MAX_RECORDINGS_PER_NETWORK_HOUR {
         let (visit, _) = f.guests.start(Some(network(3))).unwrap();
         for _ in 0..2 {
-            f.guests.note_recording(&visit).unwrap();
+            f.guests.note_recording(&visit, 1_000).unwrap();
             recorded += 1;
         }
         f.guests.forget(&visit);
@@ -150,7 +150,44 @@ async fn recordings_are_limited_per_visit_and_per_network() {
     }
     let (visit, _) = f.guests.start(Some(network(3))).unwrap();
     assert_eq!(
-        f.guests.note_recording(&visit).unwrap_err(),
+        f.guests.note_recording(&visit, 1_000).unwrap_err(),
         GuestError::TooManyRecordings
+    );
+}
+
+#[test]
+fn guests_recordings_take_only_so_much_memory() {
+    let f = fixture();
+    let (first, _) = f.guests.start(None).unwrap();
+    let (second, _) = f.guests.start(None).unwrap();
+    f.guests
+        .note_recording(&first, MAX_GUEST_AUDIO_BYTES - 10)
+        .unwrap();
+    assert_eq!(
+        f.guests.note_recording(&second, 11).unwrap_err(),
+        GuestError::Full
+    );
+    // Recording again replaces one's own: it does not add up.
+    f.guests
+        .note_recording(&first, MAX_GUEST_AUDIO_BYTES)
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_late_ending_never_turns_a_hand_over_into_a_deletion() {
+    let f = fixture();
+    let (guest, _) = f.guests.start(None).unwrap();
+    let account = AccountId::from_parts(1, [1; 10]);
+    f.guests.hand_over(&guest, &account);
+    f.guests.forget(&guest);
+    let leftover = f
+        .guests
+        .lock()
+        .ending
+        .get(&guest)
+        .map(|ending| ending.leftover);
+    // Either still to hand over, or already cleaned up; never turned into a plain deletion.
+    assert!(
+        matches!(leftover, Some(Leftover::HandOver(to)) if to == account) || leftover.is_none()
     );
 }

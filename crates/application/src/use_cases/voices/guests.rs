@@ -2,13 +2,12 @@
 //! the visit, under clone names of their own. Signing up hands the recording to the new
 //! account; otherwise it is forgotten with its clone.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use diceri_domain::AccountId;
 
 use super::{VoiceError, VoiceService};
-use crate::ports::{Clock, VoiceSampleStore};
+use crate::ports::{Clock, VoiceId, VoiceSampleStore};
 
 impl VoiceService {
     /// Keeps guests' recordings in `store` (in memory) while their visit lasts.
@@ -63,24 +62,18 @@ impl VoiceService {
         self.for_guests().delete_saved(guest).await.map(|_| ())
     }
 
-    /// Deletes every guest clone at the provider whose guest is not in `known` (left by a
-    /// restart, or by a deletion that failed); returns how many went.
-    pub async fn delete_guest_clones_except(
-        &self,
-        known: &HashSet<AccountId>,
-    ) -> Result<usize, VoiceError> {
+    /// Every guest clone at the provider, with its guest when the name says.
+    pub async fn guest_clones(&self) -> Result<Vec<(Option<AccountId>, VoiceId)>, VoiceError> {
         let listed = self.cloner.list_named(&self.guest_prefix).await?;
-        let mut deleted = 0;
-        for clone in listed {
-            let owner = clone.name[self.guest_prefix.len()..]
-                .parse::<AccountId>()
-                .ok();
-            if owner.is_some_and(|owner| known.contains(&owner)) {
-                continue;
-            }
-            self.cloner.delete(&clone.voice).await?;
-            deleted += 1;
-        }
-        Ok(deleted)
+        let prefix = self.guest_prefix.len();
+        Ok(listed
+            .into_iter()
+            .map(|clone| (clone.name[prefix..].parse().ok(), clone.voice))
+            .collect())
+    }
+
+    /// Deletes one clone at the provider.
+    pub async fn delete_clone(&self, voice: &VoiceId) -> Result<(), VoiceError> {
+        Ok(self.cloner.delete(voice).await?)
     }
 }

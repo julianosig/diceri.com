@@ -26,6 +26,8 @@ pub const MAX_GUESTS_PER_NETWORK: usize = 5;
 pub const MAX_RECORDINGS_PER_VISIT: u32 = 5;
 /// Voices one network's guests may record in an hour, whatever visits they start.
 pub const MAX_RECORDINGS_PER_NETWORK_HOUR: usize = 10;
+/// Guests' recordings held in memory at once, in all.
+pub const MAX_GUEST_AUDIO_BYTES: usize = 512 * 1024 * 1024;
 const HOUR_MS: u64 = 60 * 60 * 1000;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -45,6 +47,8 @@ struct Guest {
     /// When they were last given call credentials (Unix ms).
     in_call_at_ms: u64,
     recordings: u32,
+    /// Size of the latest recording, kept in memory until the visit is cleaned up.
+    audio_bytes: usize,
 }
 
 /// What an ended visit still needs done.
@@ -59,6 +63,7 @@ enum Leftover {
 struct Ending {
     leftover: Leftover,
     network: Option<NetworkId>,
+    audio_bytes: usize,
 }
 
 #[derive(Default)]
@@ -131,6 +136,7 @@ impl GuestService {
             started_at_ms: now,
             in_call_at_ms: 0,
             recordings: 0,
+            audio_bytes: 0,
         };
         visits.live.insert(id, guest);
         Ok((id, key))
@@ -180,11 +186,17 @@ impl GuestService {
         }
     }
 
-    /// `guest` is about to record a voice: refused past `MAX_RECORDINGS_PER_VISIT`, or past
-    /// `MAX_RECORDINGS_PER_NETWORK_HOUR` for their network.
-    pub fn note_recording(&self, guest: &AccountId) -> Result<(), GuestError> {
+    /// `guest` is about to record a voice of `bytes`: refused past `MAX_RECORDINGS_PER_VISIT`,
+    /// past `MAX_RECORDINGS_PER_NETWORK_HOUR` for their network, or when guests' recordings
+    /// would take more than `MAX_GUEST_AUDIO_BYTES` of memory.
+    pub fn note_recording(&self, guest: &AccountId, bytes: usize) -> Result<(), GuestError> {
         let now = self.clock.now_ms();
         let mut visits = self.lock();
+        let held = visits.audio_bytes();
+        let replaced = visits.live.get(guest).map_or(0, |visit| visit.audio_bytes);
+        if held.saturating_sub(replaced).saturating_add(bytes) > MAX_GUEST_AUDIO_BYTES {
+            return Err(GuestError::Full);
+        }
         let visit = visits
             .live
             .get(guest)
@@ -208,6 +220,7 @@ impl GuestService {
         }
         if let Some(visit) = visits.live.get_mut(guest) {
             visit.recordings += 1;
+            visit.audio_bytes = bytes;
         }
         Ok(())
     }
@@ -227,9 +240,16 @@ impl GuestService {
     fn end(&self, guest: &AccountId, leftover: Leftover) {
         {
             let mut visits = self.lock();
-            let network = visits.live.remove(guest).and_then(|visit| visit.network);
-            let network = network.or_else(|| visits.ending.get(guest).and_then(|e| e.network));
-            visits.ending.insert(*guest, Ending { leftover, network });
+            // Already ending: what it was ended for stands (a late request never turns a
+            // sign-up's hand-over into a deletion).
+            if let Some(visit) = visits.live.remove(guest) {
+                let ending = Ending {
+                    leftover,
+                    network: visit.network,
+                    audio_bytes: visit.audio_bytes,
+                };
+                visits.ending.insert(*guest, ending);
+            }
         }
         let (this, guest) = (self.clone(), *guest);
         tokio::spawn(async move { this.clean_up(guest).await });
@@ -241,6 +261,12 @@ impl GuestService {
 }
 
 impl Visits {
+    fn audio_bytes(&self) -> usize {
+        let live: usize = self.live.values().map(|visit| visit.audio_bytes).sum();
+        let ending: usize = self.ending.values().map(|ending| ending.audio_bytes).sum();
+        live + ending
+    }
+
     fn count_from(&self, network: Option<NetworkId>) -> usize {
         let live = self.live.values().filter(|g| g.network == network).count();
         let ending = self

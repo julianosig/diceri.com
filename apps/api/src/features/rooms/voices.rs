@@ -42,7 +42,7 @@ pub(crate) async fn record_voice(
     if caller.is_guest {
         state
             .guests
-            .note_recording(&caller.id)
+            .note_recording(&caller.id, body.len())
             .map_err(|error| ApiError::TooManyRequests(error.to_string()))?;
     }
     let content_type = headers

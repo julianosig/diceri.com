@@ -34,9 +34,14 @@ impl GuestService {
                 .map(|(id, _)| *id)
                 .collect();
             for id in ran_out {
-                let network = visits.live.remove(&id).and_then(|visit| visit.network);
-                let leftover = Leftover::Forget;
-                visits.ending.insert(id, Ending { leftover, network });
+                if let Some(visit) = visits.live.remove(&id) {
+                    let ending = Ending {
+                        leftover: Leftover::Forget,
+                        network: visit.network,
+                        audio_bytes: visit.audio_bytes,
+                    };
+                    visits.ending.insert(id, ending);
+                }
             }
             visits.ending.keys().copied().collect()
         };
@@ -51,11 +56,13 @@ impl GuestService {
     }
 
     /// Deletes every guest clone at the provider that no visit (live or ending) knows: left
-    /// by an API restart or a deletion that failed. At startup that is all of them.
+    /// by an API restart or a deletion that failed. At startup that is all of them. The
+    /// visits are read after the listing, so a guest who records meanwhile is known.
     pub async fn reconcile_clones(&self) -> Result<usize, VoiceError> {
         let Some(voices) = &self.voices else {
             return Ok(0);
         };
+        let listed = voices.guest_clones().await?;
         let known: HashSet<AccountId> = {
             let visits = self.lock();
             visits
@@ -65,28 +72,52 @@ impl GuestService {
                 .copied()
                 .collect()
         };
-        voices.delete_guest_clones_except(&known).await
+        let (mut deleted, mut first_error) = (0, None);
+        for (owner, voice) in listed {
+            if owner.is_some_and(|owner| known.contains(&owner)) {
+                continue;
+            }
+            // One the provider refuses never keeps the rest.
+            match voices.delete_clone(&voice).await {
+                Ok(()) => deleted += 1,
+                Err(error) => {
+                    first_error.get_or_insert(error);
+                }
+            }
+        }
+        first_error.map_or(Ok(deleted), Err)
     }
 
-    /// Cleans up one ended visit; on failure it stays for the next sweep.
+    /// Cleans up one ended visit; on failure it stays for the next sweep. The voice goes
+    /// first (waiting for any recording still finishing), then the rooms, so a recording that
+    /// lands meanwhile is still taken out of its room.
     pub(super) async fn clean_up(&self, guest: AccountId) {
         let Some(leftover) = self.lock().ending.get(&guest).map(|ending| ending.leftover) else {
             return;
         };
-        if let Err(error) = self.leave_rooms(guest).await {
-            return warn_failed(Some(&guest), &error);
-        }
         if let Some(voices) = &self.voices {
-            if let Leftover::HandOver(account) = leftover
-                && let Err(error) = voices.hand_over(&guest, &account).await
-            {
-                return warn_failed(Some(&guest), &error);
+            if let Leftover::HandOver(account) = leftover {
+                if let Err(error) = voices.hand_over(&guest, &account).await {
+                    return warn_failed(Some(&guest), &error);
+                }
+                // Handed over once: a retry must never copy it back after the account's
+                // owner deleted it.
+                self.set_leftover(guest, Leftover::Forget);
             }
             if let Err(error) = voices.forget_guest(&guest).await {
                 return warn_failed(Some(&guest), &error);
             }
         }
+        if let Err(error) = self.leave_rooms(guest).await {
+            return warn_failed(Some(&guest), &error);
+        }
         self.lock().ending.remove(&guest);
+    }
+
+    fn set_leftover(&self, guest: AccountId, leftover: Leftover) {
+        if let Some(ending) = self.lock().ending.get_mut(&guest) {
+            ending.leftover = leftover;
+        }
     }
 
     /// Takes the guest out of every open room: their requests (so no more credentials) and
