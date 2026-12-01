@@ -118,13 +118,12 @@ impl Room {
     }
 
     /// Adds a join request; in an open room it is admitted at once. One person holds one
-    /// request: asking again replaces their earlier one still waiting (or, in an open room,
-    /// already let in), so nobody fills the list alone.
+    /// request: asking again replaces their earlier one waiting or denied (or, in an open
+    /// room, already let in), so nobody fills the list alone.
     pub fn knock(&mut self, mut request: JoinRequest) -> Result<(), RoomRuleError> {
         let (account, open) = (request.account, self.settings.entry == EntryPolicy::Open);
         self.requests.retain(|r| {
-            let replaced =
-                r.status == RequestStatus::Pending || (open && r.status == RequestStatus::Admitted);
+            let replaced = r.status != RequestStatus::Admitted || open;
             !(r.account == account && replaced)
         });
         if self.pending().count() >= Self::MAX_PENDING_REQUESTS {
@@ -179,10 +178,13 @@ impl Room {
     /// room's owner): recorded and left unused, its slot goes to the next person who needs
     /// one, so nobody holds a room's voices without coming in.
     fn idle_voice(&self) -> Option<usize> {
+        let asked = |account: &AccountId| {
+            self.requests
+                .iter()
+                .any(|r| r.account == *account && r.status != RequestStatus::Denied)
+        };
         self.voices.iter().position(|(owner, _)| {
-            !self.seats.is_owner(owner)
-                && !self.has_request_of(owner)
-                && self.seats.identity_of(owner).is_none()
+            !self.seats.is_owner(owner) && !asked(owner) && self.seats.identity_of(owner).is_none()
         })
     }
 

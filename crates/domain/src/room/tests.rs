@@ -198,3 +198,16 @@ fn request_of(account: AccountId) -> JoinRequest {
     request.account = account;
     request
 }
+
+#[test]
+fn a_denied_request_holds_no_voice() {
+    let mut room = room();
+    for seed in 0..10 {
+        let account = AccountId::from_parts(5, [seed; 10]);
+        let mut denied = request_of(account);
+        denied.status = RequestStatus::Denied;
+        room.knock(denied).unwrap();
+        room.register_voice(account, format!("v{seed}")).unwrap();
+    }
+    assert!(room.has_voice_capacity_for(&AccountId::from_parts(6, [6; 10])));
+}
