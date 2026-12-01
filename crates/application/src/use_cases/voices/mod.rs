@@ -381,6 +381,9 @@ fn warn_not_kept(error: &VoiceSampleStoreError, account: &AccountId) {
 mod checks;
 mod guests;
 mod lifecycle;
+mod names;
+
+pub use names::is_usable_deployment;
 
 use guests::Allowed;
 use lifecycle::{AccountLocks, discard_with_retries, to_completion};

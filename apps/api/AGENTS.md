@@ -49,7 +49,7 @@ in responses.
 | `DICERI_WEB_DIR` | unset | built SPA (`apps/web/build`) served for non-API paths |
 | `DICERI_WRITE_LIMIT_PER_MINUTE` | `60` | POSTs per client IP per minute (`0` disables) |
 | `DICERI_CLIENT_IP_HEADER` | unset | client IP header behind a proxy (`cf-connecting-ip` for Cloudflare) |
-| `DICERI_DEPLOYMENT` | `dev` | names voice clones `diceri-<deployment>-…`; API and agent must match |
+| `DICERI_DEPLOYMENT` | `dev` | names voice clones `diceri-<deployment>-…`; API and agent must match; must not be or start with `account-` or `guest-` (those name account and guest clones) |
 | `DICERI_DATABASE_URL` | `sqlite://diceri.db` | SQLite file for accounts (the only durable data) |
 | `DICERI_NETWORK_KEY` | unset | secret for hashing sign-up networks (IPv4 address or IPv6 /64) to limit room usernames per network (unset: not limited; needs `DICERI_CLIENT_IP_HEADER` behind a proxy) |
 | `DICERI_MAX_ACCOUNTS` | unset | public beta: at most this many accounts; sign-up answers 429 `limit: beta` when full, sign-in still works (unset: open) |

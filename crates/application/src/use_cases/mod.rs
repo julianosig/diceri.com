@@ -27,4 +27,5 @@ pub use presence::{PresenceService, PresenceSnapshot, RANKING_SIZE, RankedRoom};
 pub use rooms::{RoomError, RoomService};
 pub use voices::{
     VoiceError, VoiceService, account_clone_prefix, clone_name_prefix, guest_clone_prefix,
+    is_usable_deployment,
 };

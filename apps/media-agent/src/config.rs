@@ -71,9 +71,20 @@ impl AgentConfig {
                 .ok()
                 .map(SecretString::from),
             keeps_account_voices: env::var("DICERI_VOICE_KEY").is_ok_and(|key| !key.is_empty()),
-            deployment: env::var("DICERI_DEPLOYMENT").unwrap_or_else(|_| "dev".to_owned()),
+            deployment: deployment()?,
         })
     }
+}
+
+/// `DICERI_DEPLOYMENT` (default `dev`); a name that would claim another deployment's account
+/// or guest clones as its own orphans is refused.
+fn deployment() -> anyhow::Result<String> {
+    let deployment = env::var("DICERI_DEPLOYMENT").unwrap_or_else(|_| "dev".to_owned());
+    anyhow::ensure!(
+        diceri_application::use_cases::is_usable_deployment(&deployment),
+        "DICERI_DEPLOYMENT must not be or start with `account-` or `guest-`"
+    );
+    Ok(deployment)
 }
 
 fn stt_provider() -> anyhow::Result<SttProvider> {

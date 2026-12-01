@@ -3,7 +3,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use diceri_application::use_cases::{Capacity, PlanCatalogue};
+use diceri_application::use_cases::{Capacity, PlanCatalogue, is_usable_deployment};
 use diceri_infra::synthesis::TtsProvider;
 use secrecy::SecretString;
 
@@ -128,7 +128,7 @@ impl Config {
                 .map_or(Ok(DEFAULT_WRITE_LIMIT), |raw| raw.parse())
                 .context("DICERI_WRITE_LIMIT_PER_MINUTE must be a whole number")?,
             client_ip_header: env::var("DICERI_CLIENT_IP_HEADER").ok(),
-            deployment: deployment_from_env(),
+            deployment: deployment_from_env()?,
             database_url: env::var("DICERI_DATABASE_URL")
                 .unwrap_or_else(|_| "sqlite://diceri.db".to_owned()),
             secure_cookies: env::var("DICERI_SECURE_COOKIES").is_ok_and(|value| value == "true"),
@@ -184,9 +184,13 @@ impl Config {
 }
 
 /// `DICERI_DEPLOYMENT`, default `dev`. Shared with the media agent's orphan sweep.
-#[must_use]
-fn deployment_from_env() -> String {
-    env::var("DICERI_DEPLOYMENT").unwrap_or_else(|_| "dev".to_owned())
+fn deployment_from_env() -> anyhow::Result<String> {
+    let deployment = env::var("DICERI_DEPLOYMENT").unwrap_or_else(|_| "dev".to_owned());
+    anyhow::ensure!(
+        is_usable_deployment(&deployment),
+        "DICERI_DEPLOYMENT must not be or start with `account-` or `guest-`"
+    );
+    Ok(deployment)
 }
 
 fn livekit_from_env() -> anyhow::Result<Option<LiveKitConfig>> {
