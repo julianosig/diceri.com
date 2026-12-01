@@ -8,7 +8,7 @@ use futures_util::future::join_all;
 use diceri_domain::{Room, RoomId, surplus_listeners};
 
 use crate::ports::{CallMembers, MediaAccessError, MediaPresence, MediaRoomCloser, RoomRepository};
-use crate::use_cases::membership::confirmed_removals;
+use crate::use_cases::calls::membership::confirmed_removals;
 
 /// Every media room open now, from one listing; `None` when the media server cannot say.
 pub(super) async fn open_media_rooms(presence: &dyn MediaPresence) -> Option<Vec<RoomId>> {

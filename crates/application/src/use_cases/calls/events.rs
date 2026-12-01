@@ -8,9 +8,9 @@ use futures_util::future::join_all;
 
 use diceri_domain::RoomId;
 
-use super::MeteringService;
 use super::membership::confirmed_removals;
 use crate::ports::{MediaAccessError, MediaEvent, MediaPresence, MediaRoomCloser, RoomRepository};
+use crate::use_cases::MeteringService;
 
 /// People's media identities; listeners are named after them (`diceri_domain::listener_identity`).
 const PERSON_PREFIX: &str = "p-";
@@ -154,5 +154,5 @@ fn warn_failed(room: RoomId, error: &MediaAccessError) {
 }
 
 #[cfg(test)]
-#[path = "call_events_tests.rs"]
+#[path = "events_tests.rs"]
 mod tests;
