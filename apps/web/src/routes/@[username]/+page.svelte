@@ -4,6 +4,8 @@
 	import { SiteHeader } from '#lib/features/landing/index.ts';
 	import { MeetingFlow } from '#lib/features/meeting/index.ts';
 	import { RoomOffline } from '#lib/features/room/index.ts';
+	import { startGuestVisit } from '#lib/features/account/index.ts';
+	import { i18n } from '#lib/i18n/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -13,6 +15,17 @@
 	 */
 	const open = $derived(data.room !== null && data.room.people !== 0);
 	const mascot = $derived(data.room?.mascot ?? data.profile?.mascot ?? null);
+
+	/** A visitor without an account gets a guest visit (ADR 0019) once the room shows. */
+	let visit = $state<'none' | 'starting' | 'ready' | 'failed'>('none');
+	const ready = $derived(!data.visitor || visit === 'ready');
+	$effect(() => {
+		if (!open || !data.visitor || visit !== 'none') return;
+		visit = 'starting';
+		startGuestVisit()
+			.then(() => (visit = 'ready'))
+			.catch(() => (visit = 'failed'));
+	});
 
 	/** How often a visitor at a claimed, not-live room looks again. */
 	const RECHECK_MS = 4000;
@@ -35,7 +48,14 @@
 	<title>@{data.username} · Diceri</title>
 </svelte:head>
 
-{#if data.room && open}
+{#if data.room && open && visit === 'failed'}
+	<SiteHeader />
+	<main class="flex justify-center px-4 pt-6 pb-16">
+		<p role="alert" class="text-red-600">{i18n.t.onboarding.failed}</p>
+	</main>
+{:else if data.room && open && !ready}
+	<SiteHeader />
+{:else if data.room && open}
 	{#key data.room.code}
 		<MeetingFlow
 			room={data.room}
