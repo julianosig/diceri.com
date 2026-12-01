@@ -117,12 +117,16 @@ impl Room {
             .and_then(|r| self.seats.identity_of(&r.account))
     }
 
-    /// Adds a join request; in an open room it is admitted at once. One person waits with
-    /// one request: asking again replaces their earlier one, so nobody fills the list alone.
+    /// Adds a join request; in an open room it is admitted at once. One person holds one
+    /// request: asking again replaces their earlier one still waiting (or, in an open room,
+    /// already let in), so nobody fills the list alone.
     pub fn knock(&mut self, mut request: JoinRequest) -> Result<(), RoomRuleError> {
-        let account = request.account;
-        self.requests
-            .retain(|r| !(r.account == account && r.status == RequestStatus::Pending));
+        let (account, open) = (request.account, self.settings.entry == EntryPolicy::Open);
+        self.requests.retain(|r| {
+            let replaced =
+                r.status == RequestStatus::Pending || (open && r.status == RequestStatus::Admitted);
+            !(r.account == account && replaced)
+        });
         if self.pending().count() >= Self::MAX_PENDING_REQUESTS {
             return Err(RoomRuleError::TooManyPending);
         }
@@ -196,6 +200,13 @@ impl Room {
             .iter()
             .find(|(owner, _)| owner == account)
             .map(|(_, voice)| voice.as_str())
+    }
+
+    /// Withdraws `account`'s request still waiting (a guest whose visit ended): its place in
+    /// the list is free again.
+    pub fn withdraw_requests_of(&mut self, account: &AccountId) {
+        self.requests
+            .retain(|r| !(r.account == *account && r.status == RequestStatus::Pending));
     }
 
     /// Takes back a voice registered for `account` (its clone could not be kept), freeing its slot.

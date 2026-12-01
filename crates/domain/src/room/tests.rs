@@ -162,3 +162,13 @@ fn asking_again_replaces_the_earlier_request() {
     room.knock(again).unwrap();
     assert_eq!(room.pending().count(), 1);
 }
+
+#[test]
+fn a_withdrawn_request_frees_its_place() {
+    let mut room = room();
+    let waiting = request(1);
+    let account = waiting.account;
+    room.knock(waiting).unwrap();
+    room.withdraw_requests_of(&account);
+    assert_eq!(room.pending().count(), 0);
+}
