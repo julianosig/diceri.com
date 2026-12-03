@@ -71,15 +71,6 @@
 	<div class="divide-y divide-ink-muted/15 rounded-xl border border-ink-muted/15">
 		<Toggle
 			class="px-4 py-3"
-			label={t.echo}
-			description={t.echoHint}
-			checked={settings.echoCancellation}
-			onchange={(echoCancellation: boolean) => {
-				onchange({ echoCancellation });
-			}}
-		/>
-		<Toggle
-			class="px-4 py-3"
 			label={t.suppression}
 			description={enhanced ? t.suppressionOff : t.suppressionHint}
 			checked={settings.noiseSuppression && !enhanced}

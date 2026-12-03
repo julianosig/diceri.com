@@ -15,9 +15,12 @@ export type CaptureConstraints = Pick<
  */
 export type EnhancedFilter = 'off' | 'noise' | 'voice';
 
+/**
+ * What a person can change about their microphone. Echo cancellation is not among them: it is
+ * always on, or everyone else would hear their own voice (and its translation) come back.
+ */
 export interface AudioSettings {
 	deviceId: string | undefined;
-	echoCancellation: boolean;
 	noiseSuppression: boolean;
 	autoGainControl: boolean;
 	voiceIsolation: boolean;
@@ -26,7 +29,6 @@ export interface AudioSettings {
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 	deviceId: undefined,
-	echoCancellation: true,
 	noiseSuppression: true,
 	autoGainControl: true,
 	voiceIsolation: false,
@@ -41,7 +43,7 @@ export function toCaptureOptions(settings: AudioSettings): AudioCaptureOptions {
 	const enhanced = settings.enhancedFilter !== 'off';
 	return {
 		deviceId: settings.deviceId,
-		echoCancellation: settings.echoCancellation,
+		echoCancellation: true,
 		noiseSuppression: enhanced ? false : settings.noiseSuppression,
 		autoGainControl: settings.autoGainControl,
 		voiceIsolation: enhanced ? false : settings.voiceIsolation

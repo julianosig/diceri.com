@@ -23,18 +23,19 @@ describe('toCaptureOptions', () => {
 
 describe('settingKeys and valuesOf', () => {
 	it('take back only the settings a change touched', () => {
-		const patch = { deviceId: 'usb', echoCancellation: false };
-		expect(settingKeys(patch)).toEqual(['deviceId', 'echoCancellation']);
+		const patch = { deviceId: 'usb', autoGainControl: false };
+		expect(settingKeys(patch)).toEqual(['deviceId', 'autoGainControl']);
 		const applied = { ...DEFAULT_AUDIO_SETTINGS, deviceId: 'built-in' };
 		expect(valuesOf(applied, ['deviceId'])).toEqual({ deviceId: 'built-in' });
 	});
 });
 
 describe('captureConstraints', () => {
-	it('keeps every capture setting but the device', () => {
-		const settings = { ...DEFAULT_AUDIO_SETTINGS, deviceId: 'usb', echoCancellation: false };
+	it('keeps every capture setting but the device, with echo cancellation always on', () => {
+		const settings = { ...DEFAULT_AUDIO_SETTINGS, deviceId: 'usb', autoGainControl: false };
 		const constraints = captureConstraints(settings);
-		expect(constraints.echoCancellation).toBe(false);
+		expect(constraints.autoGainControl).toBe(false);
+		expect(constraints.echoCancellation).toBe(true);
 		expect('deviceId' in constraints).toBe(false);
 	});
 });

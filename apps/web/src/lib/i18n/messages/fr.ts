@@ -199,8 +199,6 @@ export const fr: Messages = {
 		filterOffHint: 'Traitement du navigateur uniquement.',
 		filterNoiseHint: 'Supprime le bruit de fond, garde toutes les voix.',
 		filterVoiceHint: 'Supprime aussi les autres personnes qui parlent à côté (facturé à part).',
-		echo: 'Annulation de l’écho',
-		echoHint: 'Empêche la voix de l’autre personne de revenir par votre micro.',
 		suppression: 'Réduction du bruit du navigateur',
 		suppressionOff: 'Désactivée tant que le filtre IA est actif.',
 		suppressionHint: 'Filtre de base intégré.',

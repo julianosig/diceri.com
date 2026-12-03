@@ -196,8 +196,6 @@ export const pt: Messages = {
 		filterOffHint: 'Só o processamento do navegador.',
 		filterNoiseHint: 'Remove o ruído de fundo e mantém todas as vozes.',
 		filterVoiceHint: 'Também remove outras pessoas falando por perto (cobrado à parte).',
-		echo: 'Cancelamento de eco',
-		echoHint: 'Impede que a voz da outra pessoa volte pelo seu microfone.',
 		suppression: 'Supressão de ruído do navegador',
 		suppressionOff: 'Desligada enquanto o filtro com IA estiver ativo.',
 		suppressionHint: 'Filtro básico integrado.',

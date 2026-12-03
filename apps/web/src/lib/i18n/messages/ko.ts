@@ -194,8 +194,6 @@ export const ko: Messages = {
 		filterOffHint: '브라우저 처리만 사용합니다.',
 		filterNoiseHint: '배경 소음을 없애고 모든 목소리는 유지합니다.',
 		filterVoiceHint: '근처에서 말하는 다른 사람의 목소리도 없앱니다(별도 요금).',
-		echo: '에코 제거',
-		echoHint: '상대방의 목소리가 내 마이크로 되돌아가지 않게 합니다.',
 		suppression: '브라우저 소음 억제',
 		suppressionOff: 'AI 필터가 켜져 있는 동안 꺼집니다.',
 		suppressionHint: '기본 내장 필터입니다.',

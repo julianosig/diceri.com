@@ -199,8 +199,6 @@ export const en = {
 		filterOffHint: 'Browser processing only.',
 		filterNoiseHint: 'Removes background noise, keeps all voices.',
 		filterVoiceHint: 'Also removes other people talking nearby (billed separately).',
-		echo: 'Echo cancellation',
-		echoHint: "Stops the other person's voice from coming back through your mic.",
 		suppression: 'Browser noise suppression',
 		suppressionOff: 'Off while the AI filter is on.',
 		suppressionHint: 'Basic built-in filter.',

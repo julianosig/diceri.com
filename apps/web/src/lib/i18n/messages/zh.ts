@@ -191,8 +191,6 @@ export const zh: Messages = {
 		filterOffHint: '仅使用浏览器处理。',
 		filterNoiseHint: '去除背景噪音，保留所有人声。',
 		filterVoiceHint: '同时去除附近其他人的说话声（单独计费）。',
-		echo: '回声消除',
-		echoHint: '防止对方的声音通过你的麦克风传回去。',
 		suppression: '浏览器噪音抑制',
 		suppressionOff: 'AI 降噪开启时关闭。',
 		suppressionHint: '基础内置过滤。',

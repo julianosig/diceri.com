@@ -203,8 +203,6 @@ export const de: Messages = {
 		filterNoiseHint: 'Entfernt Hintergrundgeräusche, behält alle Stimmen.',
 		filterVoiceHint:
 			'Entfernt auch andere Personen, die in der Nähe sprechen (separat abgerechnet).',
-		echo: 'Echounterdrückung',
-		echoHint: 'Verhindert, dass die Stimme der anderen Person über dein Mikrofon zurückkommt.',
 		suppression: 'Rauschunterdrückung des Browsers',
 		suppressionOff: 'Aus, solange der KI-Filter aktiv ist.',
 		suppressionHint: 'Einfacher integrierter Filter.',

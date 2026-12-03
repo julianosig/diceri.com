@@ -194,8 +194,6 @@ export const ja: Messages = {
 		filterOffHint: 'ブラウザの処理のみ。',
 		filterNoiseHint: '背景ノイズを除去し、すべての声を残します。',
 		filterVoiceHint: '近くで話す他の人の声も除去します（別途課金）。',
-		echo: 'エコーキャンセル',
-		echoHint: '相手の声がマイクから戻るのを防ぎます。',
 		suppression: 'ブラウザのノイズ抑制',
 		suppressionOff: 'AI フィルタがオンの間はオフです。',
 		suppressionHint: '基本的な内蔵フィルタ。',
