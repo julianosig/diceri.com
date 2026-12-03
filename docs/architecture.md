@@ -78,9 +78,10 @@ behind. `phrase heard` logs `heard_ms`: how long after the phrase ended its firs
 started playing.
 
 Echo: echo cancellation is always on in the browser. As a backstop, the agent remembers each
-translation while it plays and for 4 s after; a phrase from another person's microphone made
-mostly of those words is dropped instead of being translated back. Only the agent's own
-translations are compared, never what people said.
+translation while it plays; a phrase from another person's microphone that began during that
+playback (and ended within 2 s of it) and repeats most of its words in order is dropped
+instead of being translated back. A reply begins after the translation it answers, so it is
+never taken for an echo, and only the agent's own translations are compared.
 
 Estimated provider cost: ≈ $0.04 per call-minute for both directions
 (dominated by TTS). See ADR 0005.
