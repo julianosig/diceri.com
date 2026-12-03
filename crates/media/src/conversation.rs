@@ -3,6 +3,8 @@ use std::sync::{Mutex, PoisonError};
 
 use diceri_application::ports::ContextTurn;
 
+use crate::echoes::Echoes;
+
 /// Turns of the call the translator sees: enough to follow a reply or a reference.
 const TURNS: usize = 8;
 
@@ -12,6 +14,7 @@ const TURNS: usize = 8;
 #[derive(Debug, Default)]
 pub struct Conversation {
     inner: Mutex<Turns>,
+    echoes: Echoes,
 }
 
 #[derive(Debug, Default)]
@@ -22,6 +25,12 @@ struct Turns {
 }
 
 impl Conversation {
+    /// The translations the call is playing or just played, to recognize their echo.
+    #[must_use]
+    pub fn echoes(&self) -> &Echoes {
+        &self.echoes
+    }
+
     /// The conversation so far, as `speaker`'s phrase about to be translated sees it.
     #[must_use]
     pub fn context_for(&self, speaker: &str) -> Vec<ContextTurn> {

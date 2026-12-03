@@ -1,15 +1,17 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use diceri_application::ports::{
-    ContextTurn, SpeechAudio, SpeechRequest, TextToSpeech, TextToSpeechError, TranslationRequest,
-    Translator,
+    ContextTurn, SpeechAudio, SpeechPace, SpeechRequest, TextToSpeech, TextToSpeechError,
+    TranslationRequest, Translator,
 };
 use diceri_domain::LanguageCode;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::clauses::Clauses;
+use crate::conversation::Conversation;
 use crate::voice_choice::VoiceChoice;
 use crate::{Caption, CaptionKind, PipelineOutput};
 
@@ -18,6 +20,9 @@ use crate::{Caption, CaptionKind, PipelineOutput};
 const QUEUE_DEPTH: usize = 4;
 /// Translation pieces in flight between the translator and speech.
 const PIECES: usize = 64;
+/// Translated parts ready to play, at most: the next phrase is translated and synthesized
+/// while the current one plays, so it follows without a gap, but never runs far ahead.
+const AHEAD: usize = 2;
 
 /// One phrase to translate and speak in a target language.
 #[derive(Debug)]
@@ -42,6 +47,27 @@ pub(crate) struct WorkerDeps {
     pub translator: Arc<dyn Translator>,
     pub tts: Arc<dyn TextToSpeech>,
     pub output: Arc<dyn PipelineOutput>,
+    /// The call's shared memory: what each translation played, to recognize its echo.
+    pub conversation: Arc<Conversation>,
+}
+
+/// One translated part, synthesized and waiting for its turn to play.
+struct Utterance {
+    text: String,
+    audio: SpeechAudio,
+    phrase: u64,
+    ended_at: Instant,
+    /// The phrase's first part: when it starts playing, the phrase is heard.
+    first: bool,
+}
+
+/// How a phrase is being prepared for playback.
+struct Playback<'a> {
+    utterances: &'a mpsc::Sender<Utterance>,
+    /// Parts handed to playback and not finished yet.
+    backlog: &'a AtomicUsize,
+    /// Chosen at the phrase's first part, so a phrase never changes pace midway.
+    pace: Option<SpeechPace>,
 }
 
 /// Translates and speaks phrases for one target language, strictly in order. Dropping it
@@ -73,9 +99,53 @@ impl TargetWorker {
     }
 }
 
-async fn run(deps: Arc<WorkerDeps>, target: LanguageCode, mut jobs: mpsc::Receiver<PhraseJob>) {
+/// Translation and playback run side by side: the next phrase is ready when the current one
+/// ends. Phrases queued behind one still playing are spoken faster, to catch up.
+async fn run(deps: Arc<WorkerDeps>, target: LanguageCode, jobs: mpsc::Receiver<PhraseJob>) {
+    let (utterances, queued) = mpsc::channel(AHEAD);
+    let backlog = AtomicUsize::new(0);
+    tokio::join!(
+        prepare(&deps, &target, jobs, utterances, &backlog),
+        play(&deps, &target, queued, &backlog)
+    );
+}
+
+/// Translates and synthesizes each phrase in order; playback ends once this returns.
+async fn prepare(
+    deps: &WorkerDeps,
+    target: &LanguageCode,
+    mut jobs: mpsc::Receiver<PhraseJob>,
+    utterances: mpsc::Sender<Utterance>,
+    backlog: &AtomicUsize,
+) {
     while let Some(job) = jobs.recv().await {
-        process(&deps, &target, job).await;
+        let mut playback = Playback {
+            utterances: &utterances,
+            backlog,
+            pace: None,
+        };
+        process(deps, target, job, &mut playback).await;
+    }
+}
+
+/// Plays parts in order, remembering each while it plays so its echo is recognized.
+async fn play(
+    deps: &WorkerDeps,
+    target: &LanguageCode,
+    mut queued: mpsc::Receiver<Utterance>,
+    backlog: &AtomicUsize,
+) {
+    while let Some(utterance) = queued.recv().await {
+        if utterance.first {
+            log_heard(target, utterance.phrase, utterance.ended_at);
+        }
+        let echoes = deps.conversation.echoes();
+        let playing = echoes.playing(&deps.speaker, &utterance.text);
+        deps.output
+            .speak(&deps.speaker, target, utterance.audio)
+            .await;
+        echoes.finished(playing);
+        backlog.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -90,7 +160,12 @@ struct Timing {
 
 /// Translates as a stream and speaks each part as soon as it is complete, so the
 /// listener hears the first sentence while the rest is still being translated.
-async fn process(deps: &WorkerDeps, target: &LanguageCode, job: PhraseJob) {
+async fn process(
+    deps: &WorkerDeps,
+    target: &LanguageCode,
+    job: PhraseJob,
+    playback: &mut Playback<'_>,
+) {
     let (pieces, received) = mpsc::channel(PIECES);
     let request = TranslationRequest {
         text: &job.text,
@@ -103,7 +178,8 @@ async fn process(deps: &WorkerDeps, target: &LanguageCode, job: PhraseJob) {
             tracing::warn!(%error, %target, "translation failed");
         }
     };
-    let ((), timing) = tokio::join!(translate, speak_as_translated(deps, target, &job, received));
+    let speech = speak_as_translated(deps, target, &job, received, playback);
+    let ((), timing) = tokio::join!(translate, speech);
     if timing.parts > 0 {
         log_latency(target, &job, &timing);
     }
@@ -114,6 +190,7 @@ async fn speak_as_translated(
     target: &LanguageCode,
     job: &PhraseJob,
     mut received: mpsc::Receiver<String>,
+    playback: &mut Playback<'_>,
 ) -> Timing {
     let mut timing = Timing::default();
     let mut clauses = Clauses::default();
@@ -125,7 +202,7 @@ async fn speak_as_translated(
         translated.push_str(&piece);
         for part in clauses.push(&piece) {
             caption(deps, target, job, &translated).await;
-            speak(deps, target, job, &part, &mut timing).await;
+            speak(deps, target, job, &part, &mut timing, playback).await;
         }
     }
     timing.translated_ms = Some(job.ended_at.elapsed().as_millis());
@@ -141,7 +218,7 @@ async fn speak_as_translated(
     if timing.parts == 0 && same_words(&translated, &job.text) {
         return timing;
     }
-    speak(deps, target, job, &rest, &mut timing).await;
+    speak(deps, target, job, &rest, &mut timing, playback).await;
     timing
 }
 
@@ -169,32 +246,58 @@ fn same_words(a: &str, b: &str) -> bool {
     normalize(a) == normalize(b)
 }
 
+/// Synthesizes one part and hands it to playback (waiting while `AHEAD` parts are ready).
 async fn speak(
     deps: &WorkerDeps,
     target: &LanguageCode,
     job: &PhraseJob,
     text: &str,
     timing: &mut Timing,
+    playback: &mut Playback<'_>,
 ) {
-    let Some(audio) = synthesize(deps, target, text).await else {
+    // Something still playing when a phrase starts means it will wait: it catches up.
+    let pace = *playback.pace.get_or_insert_with(|| {
+        if playback.backlog.load(Ordering::Acquire) > 0 {
+            SpeechPace::CatchUp
+        } else {
+            SpeechPace::Normal
+        }
+    });
+    let Some(audio) = synthesize(deps, target, text, pace).await else {
         return;
     };
     timing
         .first_audio_ms
         .get_or_insert(job.ended_at.elapsed().as_millis());
     timing.parts += 1;
-    deps.output.speak(&deps.speaker, target, audio).await;
+    let utterance = Utterance {
+        text: text.to_owned(),
+        audio,
+        phrase: job.phrase,
+        ended_at: job.ended_at,
+        first: timing.parts == 1,
+    };
+    playback.backlog.fetch_add(1, Ordering::AcqRel);
+    if playback.utterances.send(utterance).await.is_err() {
+        playback.backlog.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 /// Synthesizes in the speaker's own trained voice. Without one nothing is spoken (the
 /// caption still shows); if the provider refuses the clone (e.g. it needs verification),
 /// the speaker stays captions-only for the rest of the call.
-async fn synthesize(deps: &WorkerDeps, target: &LanguageCode, text: &str) -> Option<SpeechAudio> {
+async fn synthesize(
+    deps: &WorkerDeps,
+    target: &LanguageCode,
+    text: &str,
+    pace: SpeechPace,
+) -> Option<SpeechAudio> {
     let voice = deps.voice.current()?;
     let request = SpeechRequest {
         text,
         language: target,
         voice,
+        pace,
     };
     match deps.tts.synthesize(request).await {
         Ok(audio) => Some(audio),
@@ -216,8 +319,19 @@ fn warn_clone_refused(error: &TextToSpeechError, target: &LanguageCode) {
     tracing::warn!(%error, %target, "voice clone refused, captions only for this speaker");
 }
 
+/// When a phrase starts being heard, measured from its end: what the listener waited.
+fn log_heard(target: &LanguageCode, phrase: u64, ended_at: Instant) {
+    tracing::info!(
+        %target,
+        phrase,
+        heard_ms = ended_at.elapsed().as_millis(),
+        "phrase heard"
+    );
+}
+
 /// One line per phrase and language with every stage, measured from the end of the
-/// phrase: recognizer wait, first and last translation piece, first audio, all audio.
+/// phrase: recognizer wait, first and last translation piece, first audio, all audio
+/// handed to playback.
 fn log_latency(target: &LanguageCode, job: &PhraseJob, timing: &Timing) {
     tracing::info!(
         %target,

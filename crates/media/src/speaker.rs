@@ -68,6 +68,7 @@ impl SpeakerPipeline {
             translator,
             tts,
             output,
+            conversation: conversation.clone(),
         };
         Self {
             deps: Arc::new(deps),

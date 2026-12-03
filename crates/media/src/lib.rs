@@ -7,6 +7,7 @@
 mod caption;
 mod clauses;
 mod conversation;
+mod echoes;
 mod output;
 mod segmenter;
 mod speaker;

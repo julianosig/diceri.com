@@ -2,8 +2,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use diceri_application::ports::{
-    ContextTurn, SpeechAudio, SpeechRequest, TextToSpeech, TextToSpeechError, TranscriptEvent,
-    TranslationRequest, Translator, TranslatorError, VoiceId,
+    ContextTurn, SpeechAudio, SpeechPace, SpeechRequest, TextToSpeech, TextToSpeechError,
+    TranscriptEvent, TranslationRequest, Translator, TranslatorError, VoiceId,
 };
 use diceri_domain::LanguageCode;
 use tokio::sync::{mpsc, watch};
@@ -35,6 +35,7 @@ struct FakeTts {
     /// Fails the first request as busy (HTTP 429), then works.
     busy_once: std::sync::atomic::AtomicBool,
     voices_used: Mutex<Vec<String>>,
+    paces: Mutex<Vec<SpeechPace>>,
 }
 
 #[async_trait]
@@ -47,6 +48,7 @@ impl TextToSpeech for FakeTts {
             .lock()
             .unwrap()
             .push(request.voice.0.clone());
+        self.paces.lock().unwrap().push(request.pace);
         if self
             .busy_once
             .swap(false, std::sync::atomic::Ordering::Relaxed)
@@ -68,6 +70,8 @@ impl TextToSpeech for FakeTts {
 struct RecordingOutput {
     captions: Mutex<Vec<Caption>>,
     spoken: Mutex<Vec<(String, String, usize)>>,
+    /// How long each translation takes to play.
+    playing: std::time::Duration,
 }
 
 #[async_trait]
@@ -81,6 +85,7 @@ impl PipelineOutput for RecordingOutput {
         while let Some(chunk) = audio.recv().await {
             samples += chunk.unwrap().len();
         }
+        tokio::time::sleep(self.playing).await;
         self.spoken
             .lock()
             .unwrap()
@@ -114,8 +119,20 @@ impl Harness {
         tts: FakeTts,
         conversation: Arc<Conversation>,
     ) -> Self {
+        let output = RecordingOutput::default();
+        Self::run_out(events, targets, tts, conversation, output).await
+    }
+
+    /// Runs Ana's pipeline playing through `output`.
+    async fn run_out(
+        events: Vec<TranscriptEvent>,
+        targets: &[&str],
+        tts: FakeTts,
+        conversation: Arc<Conversation>,
+        output: RecordingOutput,
+    ) -> Self {
         let tts = Arc::new(tts);
-        let output = Arc::new(RecordingOutput::default());
+        let output = Arc::new(output);
         let translator = Arc::new(TaggingTranslator {
             contexts: Mutex::default(),
         });
@@ -378,3 +395,6 @@ async fn speaks_the_first_sentence_before_the_translation_ends() {
         .unwrap();
     assert_eq!(last.text, "Good morning, everyone. How are you today?");
 }
+
+#[path = "playback_tests.rs"]
+mod playback;

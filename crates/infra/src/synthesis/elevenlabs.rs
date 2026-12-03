@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use diceri_application::ports::{
-    SpeechAudio, SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech, TextToSpeechError,
+    SpeechAudio, SpeechPace, SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech, TextToSpeechError,
 };
 use futures_util::StreamExt as _;
 use secrecy::{ExposeSecret as _, SecretString};
@@ -64,6 +64,8 @@ impl TextToSpeech for ElevenLabsTextToSpeech {
                 "stability": 0.45,
                 "similarity_boost": 0.85,
                 "use_speaker_boost": true,
+                // ElevenLabs allows 0.7–1.2: its fastest to catch up.
+                "speed": if request.pace == SpeechPace::CatchUp { 1.2 } else { 1.0 },
             },
         });
         let response = self

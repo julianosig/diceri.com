@@ -32,7 +32,8 @@ pub use speech_to_text::{
     STT_SAMPLE_RATE, SpeechStream, SpeechToText, SpeechToTextError, TranscriptEvent,
 };
 pub use text_to_speech::{
-    SpeechAudio, SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech, TextToSpeechError, VoiceId,
+    SpeechAudio, SpeechPace, SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech, TextToSpeechError,
+    VoiceId,
 };
 pub use translation_dispatcher::{DispatchError, TranslationDispatcher};
 pub use translator::{ContextTurn, TranslationRequest, Translator, TranslatorError};

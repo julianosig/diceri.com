@@ -5,7 +5,9 @@
 use std::path::Path;
 
 use anyhow::Context as _;
-use diceri_application::ports::{SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech as _, VoiceId};
+use diceri_application::ports::{
+    SpeechPace, SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech as _, VoiceId,
+};
 use diceri_infra::synthesis::{ElevenLabsConfig, ElevenLabsTextToSpeech};
 use secrecy::SecretString;
 
@@ -46,6 +48,7 @@ async fn main() -> anyhow::Result<()> {
             text,
             language: &language.parse()?,
             voice: &VoiceId((*voice).to_owned()),
+            pace: SpeechPace::Normal,
         };
         let mut audio = tts.synthesize(request).await?;
         let mut samples = Vec::new();

@@ -10,8 +10,8 @@
 use std::time::Instant;
 
 use diceri_application::ports::{
-    STT_SAMPLE_RATE, SpeechRequest, SpeechToText, TTS_SAMPLE_RATE, TextToSpeech, TranscriptEvent,
-    TranslationRequest, Translator, VoiceId,
+    STT_SAMPLE_RATE, SpeechPace, SpeechRequest, SpeechToText, TTS_SAMPLE_RATE, TextToSpeech,
+    TranscriptEvent, TranslationRequest, Translator, VoiceId,
 };
 use diceri_domain::LanguageCode;
 use diceri_infra::speech::{ScribeConfig, ScribeSpeechToText, SonioxConfig, SonioxSpeechToText};
@@ -44,6 +44,7 @@ async fn synthesize(text: &str, language: &LanguageCode) -> Vec<i16> {
             text,
             language,
             voice: &voice,
+            pace: SpeechPace::Normal,
         })
         .await
         .unwrap();

@@ -9,11 +9,20 @@ pub const TTS_SAMPLE_RATE: u32 = 24_000;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct VoiceId(pub String);
 
+/// Speaking pace: normal, or faster to catch up when translations are behind the speaker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SpeechPace {
+    #[default]
+    Normal,
+    CatchUp,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct SpeechRequest<'a> {
     pub text: &'a str,
     pub language: &'a LanguageCode,
     pub voice: &'a VoiceId,
+    pub pace: SpeechPace,
 }
 
 #[derive(Debug, thiserror::Error)]

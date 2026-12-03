@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use base64::Engine as _;
 use diceri_application::ports::{
-    SpeechAudio, SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech, TextToSpeechError,
+    SpeechAudio, SpeechPace, SpeechRequest, TTS_SAMPLE_RATE, TextToSpeech, TextToSpeechError,
 };
 use futures_util::StreamExt as _;
 use secrecy::{ExposeSecret as _, SecretString};
@@ -108,6 +108,14 @@ fn samples_of(line: &[u8], decoder: &mut PcmDecoder) -> Result<Vec<i16>, TextToS
     Ok(decoder.push(&bytes))
 }
 
+/// Inworld's speaking rate (0.5–1.5): a fifth faster to catch up still sounds natural.
+fn speaking_rate(pace: SpeechPace) -> f32 {
+    match pace {
+        SpeechPace::Normal => 1.0,
+        SpeechPace::CatchUp => 1.2,
+    }
+}
+
 #[async_trait]
 impl TextToSpeech for InworldTextToSpeech {
     async fn synthesize(
@@ -122,7 +130,11 @@ impl TextToSpeech for InworldTextToSpeech {
             "modelId": self.config.model,
             // Always set: auto-detection gets short translated turns wrong.
             "language": request.language.as_str(),
-            "audioConfig": { "audioEncoding": "PCM", "sampleRateHertz": TTS_SAMPLE_RATE },
+            "audioConfig": {
+                "audioEncoding": "PCM",
+                "sampleRateHertz": TTS_SAMPLE_RATE,
+                "speakingRate": speaking_rate(request.pace),
+            },
         });
         let response = self
             .http
