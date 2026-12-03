@@ -51,3 +51,18 @@ async fn translations_are_remembered_while_they_play_and_just_after() {
             .is_echo("bob", "Can we move it to Friday instead?")
     );
 }
+
+#[tokio::test]
+async fn an_echo_of_someone_elses_translation_is_never_translated_back() {
+    let conversation = Arc::new(Conversation::default());
+    // Bob's words are being played to Ana in Portuguese, and her microphone picks them up.
+    let playing = conversation.echoes().playing(
+        "bob",
+        "Eu estou te ouvindo primeiro em português e depois em espanhol",
+    );
+    let echo = phrase("estou te ouvindo primeiro em português e depois em espanhol");
+    let harness = Harness::run_in(echo, &["en"], FakeTts::default(), conversation.clone()).await;
+    conversation.echoes().finished(playing);
+    assert_eq!(harness.texts(CaptionKind::Original), Vec::<String>::new());
+    assert_eq!(harness.output.spoken.lock().unwrap().len(), 0);
+}

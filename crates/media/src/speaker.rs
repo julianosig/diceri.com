@@ -115,6 +115,7 @@ impl SpeakerPipeline {
                 state.last_progress = Some(Instant::now());
                 self.caption(CaptionKind::Partial, state.phrase, text).await;
             }
+            Some(SegmentUpdate::Phrase { text, .. }) if self.is_echo(&text) => {}
             Some(SegmentUpdate::Phrase { text, language }) => {
                 // Trust what was detected over what the participant declared.
                 let source = language.unwrap_or_else(|| self.deps.source.clone());
@@ -127,6 +128,16 @@ impl SpeakerPipeline {
             }
             None => {}
         }
+    }
+
+    /// What the microphone picked up from a translation playing through the loudspeaker: it is
+    /// neither captioned nor translated back.
+    fn is_echo(&self, text: &str) -> bool {
+        let echo = self.conversation.echoes().is_echo(&self.deps.speaker, text);
+        if echo {
+            tracing::info!(speaker = %self.deps.speaker, "echo of a translation dropped");
+        }
+        echo
     }
 
     /// Queues the phrase on each target's worker, dropping it if that queue is full.
