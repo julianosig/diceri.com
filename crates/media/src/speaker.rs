@@ -30,6 +30,8 @@ struct StreamState {
     segmenter: Segmenter,
     /// When the recognizer last updated the phrase in progress.
     last_progress: Option<Instant>,
+    /// When the recognizer first heard the phrase in progress.
+    began: Option<Instant>,
     workers: HashMap<LanguageCode, TargetWorker>,
     phrase: u64,
 }
@@ -112,10 +114,12 @@ impl SpeakerPipeline {
     ) {
         match state.segmenter.push(event) {
             Some(SegmentUpdate::Progress(text)) => {
-                state.last_progress = Some(Instant::now());
+                let now = Instant::now();
+                state.last_progress = Some(now);
+                state.began.get_or_insert(now);
                 self.caption(CaptionKind::Partial, state.phrase, text).await;
             }
-            Some(SegmentUpdate::Phrase { text, .. }) if self.is_echo(&text) => {}
+            Some(SegmentUpdate::Phrase { text, .. }) if self.is_echo(state, &text) => {}
             Some(SegmentUpdate::Phrase { text, language }) => {
                 // Trust what was detected over what the participant declared.
                 let source = language.unwrap_or_else(|| self.deps.source.clone());
@@ -132,8 +136,12 @@ impl SpeakerPipeline {
 
     /// What the microphone picked up from a translation playing through the loudspeaker: it is
     /// neither captioned nor translated back.
-    fn is_echo(&self, text: &str) -> bool {
-        let echo = self.conversation.echoes().is_echo(&self.deps.speaker, text);
+    fn is_echo(&self, state: &mut StreamState, text: &str) -> bool {
+        let began = state.began.take().unwrap_or_else(Instant::now);
+        let echo = self
+            .conversation
+            .echoes()
+            .is_echo(&self.deps.speaker, text, began);
         if echo {
             tracing::info!(speaker = %self.deps.speaker, "echo of a translation dropped");
         }

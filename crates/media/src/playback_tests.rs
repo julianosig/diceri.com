@@ -35,21 +35,14 @@ async fn a_phrase_waiting_behind_another_is_spoken_faster_to_catch_up() {
 }
 
 #[tokio::test]
-async fn translations_are_remembered_while_they_play_and_just_after() {
+async fn a_reply_once_the_translations_played_is_never_an_echo() {
     let conversation = Arc::new(Conversation::default());
     let harness = two_phrases_playing_slowly(conversation.clone()).await;
     assert_eq!(harness.output.spoken.lock().unwrap().len(), 2);
-    // Bob's microphone hearing them right after is recognized as their echo.
-    assert!(
-        conversation
-            .echoes()
-            .is_echo("bob", "Vamos começar a reunião agora")
-    );
-    assert!(
-        !conversation
-            .echoes()
-            .is_echo("bob", "Can we move it to Friday instead?")
-    );
+    // Both finished playing: Bob answering now, even with the same words, is heard.
+    let began = std::time::Instant::now();
+    let echoes = conversation.echoes();
+    assert!(!echoes.is_echo("bob", "[en] Vamos começar a reunião agora", began));
 }
 
 #[tokio::test]
@@ -62,7 +55,7 @@ async fn an_echo_of_someone_elses_translation_is_never_translated_back() {
     );
     let echo = phrase("estou te ouvindo primeiro em português e depois em espanhol");
     let harness = Harness::run_in(echo, &["en"], FakeTts::default(), conversation.clone()).await;
-    conversation.echoes().finished(playing);
+    drop(playing);
     assert_eq!(harness.texts(CaptionKind::Original), Vec::<String>::new());
     assert_eq!(harness.output.spoken.lock().unwrap().len(), 0);
 }

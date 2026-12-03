@@ -139,12 +139,15 @@ async fn play(
         if utterance.first {
             log_heard(target, utterance.phrase, utterance.ended_at);
         }
-        let echoes = deps.conversation.echoes();
-        let playing = echoes.playing(&deps.speaker, &utterance.text);
+        // Finished when dropped, also if this task is aborted mid-playback.
+        let playing = deps
+            .conversation
+            .echoes()
+            .playing(&deps.speaker, &utterance.text);
         deps.output
             .speak(&deps.speaker, target, utterance.audio)
             .await;
-        echoes.finished(playing);
+        drop(playing);
         backlog.fetch_sub(1, Ordering::AcqRel);
     }
 }
