@@ -71,6 +71,17 @@ STT final 100–300 ms, MT 300–700 ms, TTS first audio 150–300 ms, transport
 language, from the end of the phrase: `stt_wait_ms` (last partial → final),
 `first_piece_ms` and `translated_ms` (MT), `first_audio_ms` (TTS) and `speech_ms`.
 
+Per language, the next phrase is translated and synthesized while the current one plays (up
+to two parts ahead), so phrases follow without a gap; a phrase that has to wait behind
+another is spoken 20% faster, so a speaker who keeps talking never leaves listeners far
+behind. `phrase heard` logs `heard_ms`: how long after the phrase ended its first part
+started playing.
+
+Echo: echo cancellation is always on in the browser. As a backstop, the agent remembers each
+translation while it plays and for 4 s after; a phrase from another person's microphone made
+mostly of those words is dropped instead of being translated back. Only the agent's own
+translations are compared, never what people said.
+
 Estimated provider cost: ≈ $0.04 per call-minute for both directions
 (dominated by TTS). See ADR 0005.
 
