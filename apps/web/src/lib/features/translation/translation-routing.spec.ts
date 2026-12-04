@@ -31,11 +31,12 @@ describe('language rules', () => {
 		expect(originalVolume({ ...none, detected: 'en' }, 'pt-BR', true)).toBe(0);
 	});
 
-	it('takes a speaker not heard yet to speak the language they chose to hear', () => {
+	it('takes a speaker to speak the language they chose to hear', () => {
 		expect(originalVolume({ ...none, assumed: 'es' }, 'pt-BR', true)).toBe(0);
 		expect(originalVolume({ ...none, assumed: 'pt' }, 'pt-BR', true)).toBe(1);
-		// What was detected wins over what was assumed.
-		expect(originalVolume({ detected: 'pt-BR', assumed: 'es' }, 'pt-BR', true)).toBe(1);
+		// A phrase taken for the listener's language never lets the original through.
+		expect(originalVolume({ detected: 'pt-BR', assumed: 'es' }, 'pt-BR', true)).toBe(0);
+		expect(originalVolume({ detected: 'es', assumed: 'pt-BR' }, 'pt-BR', true)).toBe(1);
 		// Nothing known at all: the voice is heard.
 		expect(originalVolume(none, 'pt-BR', true)).toBe(1);
 	});

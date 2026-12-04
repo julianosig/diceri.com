@@ -30,18 +30,20 @@ export function sameLanguage(a: string | undefined, b: string | undefined): bool
 export interface Speech {
 	/** The language last detected in their speech, if any yet. */
 	detected: string | undefined;
-	/** The language they chose to hear: taken as what they speak until speech is detected. */
+	/** The language they chose to hear, taken as the one they speak. */
 	assumed: string | undefined;
 }
 
 /**
- * The original voice is heard only while its speaker speaks the listener's language;
+ * The original voice is heard only when its speaker speaks the listener's language;
  * anything else reaches the listener as the translation alone, never both, from the first
- * phrase. Without the translator in the call there is no translation to wait for: the
- * original is heard, or the listener would hear nothing at all.
+ * phrase. The language the speaker chose decides, not the one detected in their last phrase:
+ * a short phrase is often taken for another language ("Entendí" for Portuguese), and the
+ * original would then be heard over the whole next phrase. Without the translator in the
+ * call there is no translation to wait for: the original is heard, or nothing would be.
  */
 export function originalVolume(speech: Speech, listener: string, translating: boolean): number {
-	const spoken = speech.detected ?? speech.assumed;
+	const spoken = speech.assumed ?? speech.detected;
 	return !translating || spoken === undefined || sameLanguage(spoken, listener) ? 1 : 0;
 }
 

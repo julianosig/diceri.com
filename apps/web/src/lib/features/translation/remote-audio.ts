@@ -66,7 +66,7 @@ export class RemoteAudio {
 		const participant = this.options.room.remoteParticipants.get(speaker);
 		const track = participant?.getTrackPublication(Track.Source.Microphone)?.track;
 		if (!participant || !(track instanceof RemoteAudioTrack)) return;
-		track.setVolume(this.#originalVolumeOf(participant));
+		this.#setVolume(track, this.#originalVolumeOf(participant));
 	}
 
 	/** Stops playing everything: the call was left. */
@@ -102,10 +102,17 @@ export class RemoteAudio {
 	}
 
 	#attach(track: RemoteAudioTrack, volume: number): void {
-		track.setVolume(volume);
 		const element = track.attach();
 		element.hidden = true;
 		document.body.append(element);
 		this.#elements.set(track, element);
+		this.#setVolume(track, volume);
+	}
+
+	/** Also mutes the element: Safari on iPhone and iPad ignores a volume of 0. */
+	#setVolume(track: RemoteAudioTrack, volume: number): void {
+		track.setVolume(volume);
+		const element = this.#elements.get(track);
+		if (element) element.muted = volume === 0;
 	}
 }
