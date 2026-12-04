@@ -24,7 +24,12 @@ export default defineConfig({
 		permissions: ['microphone'],
 		trace: 'retain-on-failure',
 		launchOptions: {
-			args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+			args: [
+				'--use-fake-ui-for-media-stream',
+				'--use-fake-device-for-media-stream',
+				// Accepts the prompt to record this tab.
+				'--auto-accept-this-tab-capture'
+			]
 		}
 	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

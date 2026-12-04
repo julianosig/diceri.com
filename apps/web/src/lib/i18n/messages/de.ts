@@ -189,7 +189,12 @@ export const de: Messages = {
 			'Dieses Mikrofon konnte nicht verwendet werden; du nutzt weiter das vorherige.',
 		micLost: 'Dein Mikrofon funktioniert nicht mehr. Wähle eines in den Audioeinstellungen.',
 		monitorFailed:
-			'Dich über den Server zu hören, hat nicht geklappt. Versuch es gleich noch einmal.'
+			'Dich über den Server zu hören, hat nicht geklappt. Versuch es gleich noch einmal.',
+		record: 'Anruf aufnehmen',
+		stopRecording: 'Aufnahme beenden und Video speichern',
+		recordNoTabSound:
+			'Die Aufnahme braucht den Ton des Tabs: Teile diesen Tab mit Audio und versuch es noch einmal.',
+		recordFailed: 'Dieser Browser konnte den Anruf nicht aufnehmen.'
 	},
 	audio: {
 		microphone: 'Mikrofon',

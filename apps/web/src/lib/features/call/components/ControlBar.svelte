@@ -1,7 +1,17 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { i18n } from '#lib/i18n/index.ts';
-	import { Mic, MicOff, PhoneOff, Settings, Users, Video, VideoOff } from '@lucide/svelte';
+	import {
+		CircleDot,
+		Mic,
+		MicOff,
+		PhoneOff,
+		Settings,
+		Square,
+		Users,
+		Video,
+		VideoOff
+	} from '@lucide/svelte';
 	import { cn } from '#lib/utils/cn.ts';
 	import type { CallPanel } from '../call-layout.ts';
 
@@ -18,6 +28,10 @@
 		onleave: () => void;
 		/** Host only: ends the meeting for everyone. */
 		onendforeveryone?: () => void;
+		/** How long it has been recording (`m:ss`), while it is. */
+		recorded?: string;
+		/** Starts or stops recording the call; absent where the browser cannot record. */
+		ontogglerecording?: () => void;
 	}
 
 	let {
@@ -30,7 +44,9 @@
 		ontogglecamera,
 		onpanel,
 		onleave,
-		onendforeveryone
+		onendforeveryone,
+		recorded,
+		ontogglerecording
 	}: Props = $props();
 	let leaveMenu = $state(false);
 
@@ -104,6 +120,28 @@
 		</div>
 	</div>
 	<div class="col-start-3 flex justify-end gap-2">
+		{#if ontogglerecording && recorded !== undefined}
+			<button
+				type="button"
+				class="flex h-12 items-center gap-2 rounded-full bg-danger px-4 font-medium tabular-nums hover:bg-danger/90"
+				aria-label={i18n.t.call.stopRecording}
+				aria-pressed="true"
+				onclick={ontogglerecording}
+			>
+				<Square class="size-4 fill-current" />
+				<span>{recorded}</span>
+			</button>
+		{:else if ontogglerecording}
+			<button
+				type="button"
+				class={cn(round, 'hover:bg-control')}
+				aria-label={i18n.t.call.record}
+				aria-pressed="false"
+				onclick={ontogglerecording}
+			>
+				<CircleDot class="size-5" />
+			</button>
+		{/if}
 		<button
 			type="button"
 			class={cn(round, 'relative', panel === 'people' ? 'bg-brand-600' : 'hover:bg-control')}

@@ -75,6 +75,8 @@ export class CallSession {
 	participants = $state<Participant[]>([]);
 	audioBlocked = $state(false);
 	metrics = $state<CallMetrics>({});
+	/** The audio the call sends now (after any filter); a new track after each change. */
+	microphone = $state.raw<MediaStreamTrack | undefined>();
 	readonly captions: CaptionFeed;
 	/** Everything said while connected, originals and translations (stays in this browser). */
 	readonly transcript = new TranscriptLog();
@@ -343,6 +345,7 @@ export class CallSession {
 	async #startMeter(track: MediaStreamTrack): Promise<void> {
 		await this.#level.stop();
 		if (this.#isClosing()) return;
+		this.microphone = track;
 		this.#level.start(track, () => this.muted);
 	}
 

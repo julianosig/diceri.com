@@ -3,6 +3,7 @@
 	import { isCallProblem } from '../call-problem.ts';
 	import type { Snippet } from 'svelte';
 	import { CaptionsOverlay } from '#lib/features/translation/index.ts';
+	import { CallRecorder, formatElapsed } from '#lib/features/recording/index.ts';
 	import type { CallPanel } from '../call-layout.ts';
 	import type { AudioSettings } from '../audio-settings.ts';
 	import type { CallSession, MonitorMode } from '../call-session.svelte.ts';
@@ -45,6 +46,15 @@
 
 	const nameOf = (identity: string) =>
 		session.participants.find((p) => p.identity === identity)?.name ?? i18n.t.call.guest;
+
+	const recorder = new CallRecorder();
+	$effect(() => {
+		recorder.useMicrophone(session.microphone);
+	});
+	// Leaving the call saves what was recorded.
+	$effect(() => () => {
+		recorder.stop();
+	});
 </script>
 
 <div class="flex h-dvh flex-col bg-stage">
@@ -70,6 +80,12 @@
 			{#if session.error}
 				<p role="alert" class="absolute top-0 rounded-lg bg-danger px-4 py-2 text-sm text-white">
 					{problemText(session.error)}
+				</p>
+			{:else if recorder.problem}
+				<p role="alert" class="absolute top-0 rounded-lg bg-danger px-4 py-2 text-sm text-white">
+					{recorder.problem === 'noTabSound'
+						? i18n.t.call.recordNoTabSound
+						: i18n.t.call.recordFailed}
 				</p>
 			{/if}
 			<div class="pointer-events-none absolute inset-0 flex flex-col justify-end gap-3">
@@ -132,5 +148,12 @@
 		onpanel={(next: CallPanel) => (panel = next)}
 		{onleave}
 		{onendforeveryone}
+		recorded={recorder.recording ? formatElapsed(recorder.elapsed) : undefined}
+		ontogglerecording={CallRecorder.supported
+			? () => {
+					if (recorder.recording) recorder.stop();
+					else void recorder.start();
+				}
+			: undefined}
 	/>
 </div>

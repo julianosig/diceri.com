@@ -187,7 +187,12 @@ export const it: Messages = {
 		micChangeFailed:
 			'Non è stato possibile usare quel microfono; stai ancora usando quello precedente.',
 		micLost: 'Il microfono ha smesso di funzionare. Scegline uno nelle impostazioni audio.',
-		monitorFailed: 'Non è stato possibile ascoltarti tramite il server. Riprova tra poco.'
+		monitorFailed: 'Non è stato possibile ascoltarti tramite il server. Riprova tra poco.',
+		record: 'Registra la chiamata',
+		stopRecording: 'Interrompi la registrazione e salva il video',
+		recordNoTabSound:
+			'La registrazione ha bisogno dell’audio della scheda: condividi questa scheda con l’audio attivo e riprova.',
+		recordFailed: 'Questo browser non è riuscito a registrare la chiamata.'
 	},
 	audio: {
 		microphone: 'Microfono',

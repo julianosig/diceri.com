@@ -181,7 +181,12 @@ export const ko: Messages = {
 		micUnpublished: '마이크를 송출할 수 없습니다.',
 		micChangeFailed: '그 마이크를 사용할 수 없어요. 이전 마이크를 계속 사용해요.',
 		micLost: '마이크가 작동하지 않아요. 오디오 설정에서 마이크를 선택해 주세요.',
-		monitorFailed: '서버를 통해 내 목소리를 들을 수 없었어요. 잠시 후 다시 시도해 주세요.'
+		monitorFailed: '서버를 통해 내 목소리를 들을 수 없었어요. 잠시 후 다시 시도해 주세요.',
+		record: '통화 녹화',
+		stopRecording: '녹화를 중지하고 동영상 저장',
+		recordNoTabSound:
+			'녹화하려면 탭 오디오가 필요해요. 오디오를 켠 상태로 이 탭을 공유한 뒤 다시 시도해 주세요.',
+		recordFailed: '이 브라우저에서는 통화를 녹화할 수 없었어요.'
 	},
 	audio: {
 		microphone: '마이크',

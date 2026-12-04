@@ -186,7 +186,12 @@ export const en = {
 		micUnpublished: 'Microphone could not be published.',
 		micChangeFailed: 'That microphone could not be used; you are still on the previous one.',
 		micLost: 'Your microphone stopped working. Choose one in the audio settings.',
-		monitorFailed: 'Hearing yourself through the server could not start. Try again in a moment.'
+		monitorFailed: 'Hearing yourself through the server could not start. Try again in a moment.',
+		record: 'Record call',
+		stopRecording: 'Stop recording and save the video',
+		recordNoTabSound:
+			'The recording needs the tab’s sound: share this tab with its audio on and try again.',
+		recordFailed: 'This browser could not record the call.'
 	},
 	audio: {
 		microphone: 'Microphone',

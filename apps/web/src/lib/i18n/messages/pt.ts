@@ -183,7 +183,12 @@ export const pt: Messages = {
 		micUnpublished: 'Não foi possível transmitir o microfone.',
 		micChangeFailed: 'Não foi possível usar esse microfone; você continua no anterior.',
 		micLost: 'Seu microfone parou de funcionar. Escolha um nas configurações de áudio.',
-		monitorFailed: 'Não foi possível ouvir sua voz pelo servidor. Tente de novo em instantes.'
+		monitorFailed: 'Não foi possível ouvir sua voz pelo servidor. Tente de novo em instantes.',
+		record: 'Gravar chamada',
+		stopRecording: 'Parar a gravação e salvar o vídeo',
+		recordNoTabSound:
+			'A gravação precisa do som da aba: compartilhe esta aba com o áudio ligado e tente de novo.',
+		recordFailed: 'Este navegador não conseguiu gravar a chamada.'
 	},
 	audio: {
 		microphone: 'Microfone',

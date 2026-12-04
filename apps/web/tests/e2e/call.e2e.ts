@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { openMyRoom, signUp } from './support/accounts.ts';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
@@ -153,4 +154,21 @@ test('reloading mid-call goes straight back into the call at the room address', 
 
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Leave call' })).toBeVisible({ timeout: 20_000 });
+});
+
+test('the host records the call as their tab shows it, saved as a video', async ({ page }) => {
+	await skipWithoutMedia(page);
+	await hostJoins(page);
+	// The browser asks to share this tab; the test browser accepts on its own.
+	await page.getByRole('button', { name: 'Record call' }).click();
+	const stop = page.getByRole('button', { name: 'Stop recording and save the video' });
+	await expect(stop).toHaveText('0:02', { timeout: 10_000 });
+
+	const [download] = await Promise.all([page.waitForEvent('download'), stop.click()]);
+	expect(download.suggestedFilename()).toMatch(
+		/^diceri-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.(mp4|webm)$/
+	);
+	const size = (await readFile(await download.path())).byteLength;
+	expect(size).toBeGreaterThan(10_000);
+	await expect(page.getByRole('button', { name: 'Record call' })).toBeVisible();
 });

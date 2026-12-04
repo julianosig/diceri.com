@@ -181,7 +181,12 @@ export const ja: Messages = {
 		micUnpublished: 'マイクの音声を送信できませんでした。',
 		micChangeFailed: 'そのマイクは使えませんでした。前のマイクのままです。',
 		micLost: 'マイクが動作しなくなりました。音声設定でマイクを選んでください。',
-		monitorFailed: 'サーバー経由で自分の声を聞けませんでした。少ししてからもう一度お試しください。'
+		monitorFailed: 'サーバー経由で自分の声を聞けませんでした。少ししてからもう一度お試しください。',
+		record: '通話を録画',
+		stopRecording: '録画を停止して動画を保存',
+		recordNoTabSound:
+			'録画にはタブの音声が必要です。音声をオンにしてこのタブを共有し、もう一度お試しください。',
+		recordFailed: 'このブラウザでは通話を録画できませんでした。'
 	},
 	audio: {
 		microphone: 'マイク',

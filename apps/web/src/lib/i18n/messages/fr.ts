@@ -186,7 +186,12 @@ export const fr: Messages = {
 		micUnpublished: 'Impossible de diffuser le micro.',
 		micChangeFailed: 'Ce micro n’a pas pu être utilisé ; vous restez sur le précédent.',
 		micLost: 'Votre micro ne fonctionne plus. Choisissez-en un dans les réglages audio.',
-		monitorFailed: 'Impossible de vous entendre via le serveur. Réessayez dans un instant.'
+		monitorFailed: 'Impossible de vous entendre via le serveur. Réessayez dans un instant.',
+		record: 'Enregistrer l’appel',
+		stopRecording: 'Arrêter l’enregistrement et sauvegarder la vidéo',
+		recordNoTabSound:
+			'L’enregistrement a besoin du son de l’onglet : partagez cet onglet avec son audio et réessayez.',
+		recordFailed: 'Ce navigateur n’a pas pu enregistrer l’appel.'
 	},
 	audio: {
 		microphone: 'Micro',

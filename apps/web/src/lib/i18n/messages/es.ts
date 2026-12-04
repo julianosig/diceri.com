@@ -183,7 +183,12 @@ export const es: Messages = {
 		micUnpublished: 'No se pudo publicar el micrófono.',
 		micChangeFailed: 'No se pudo usar ese micrófono; sigues con el anterior.',
 		micLost: 'Tu micrófono dejó de funcionar. Elige uno en los ajustes de audio.',
-		monitorFailed: 'No se pudo escucharte a través del servidor. Inténtalo de nuevo en un momento.'
+		monitorFailed: 'No se pudo escucharte a través del servidor. Inténtalo de nuevo en un momento.',
+		record: 'Grabar llamada',
+		stopRecording: 'Detener la grabación y guardar el video',
+		recordNoTabSound:
+			'La grabación necesita el sonido de la pestaña: comparte esta pestaña con el audio activado e inténtalo de nuevo.',
+		recordFailed: 'Este navegador no pudo grabar la llamada.'
 	},
 	audio: {
 		microphone: 'Micrófono',

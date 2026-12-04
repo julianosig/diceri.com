@@ -178,7 +178,11 @@ export const zh: Messages = {
 		micUnpublished: '无法发布麦克风。',
 		micChangeFailed: '无法使用该麦克风，仍在使用之前的麦克风。',
 		micLost: '你的麦克风已停止工作。请在音频设置中选择一个麦克风。',
-		monitorFailed: '无法通过服务器听到你自己的声音。请稍后再试。'
+		monitorFailed: '无法通过服务器听到你自己的声音。请稍后再试。',
+		record: '录制通话',
+		stopRecording: '停止录制并保存视频',
+		recordNoTabSound: '录制需要标签页的声音：请在共享此标签页时开启音频，然后重试。',
+		recordFailed: '此浏览器无法录制通话。'
 	},
 	audio: {
 		microphone: '麦克风',
