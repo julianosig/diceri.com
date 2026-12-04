@@ -51,59 +51,6 @@ impl std::fmt::Debug for MeteringService {
 }
 
 impl MeteringService {
-    #[must_use]
-    pub fn new(
-        rooms: Arc<dyn RoomRepository>,
-        accounts: Arc<dyn AccountRepository>,
-        usage: Arc<dyn UsageRepository>,
-        clock: Arc<dyn Clock>,
-        plans: PlanCatalogue,
-        capacity: Capacity,
-    ) -> Self {
-        Self {
-            rooms,
-            accounts,
-            usage,
-            clock,
-            plans,
-            capacity,
-            media: None,
-            calls: Arc::default(),
-        }
-    }
-
-    /// Meters with the media server: who is in each call, and closing calls at a limit.
-    /// Without it nothing is metered (nobody can tell who is in a call).
-    #[must_use]
-    pub fn with_media(
-        mut self,
-        presence: Arc<dyn MediaPresence>,
-        closer: Arc<dyn MediaRoomCloser>,
-    ) -> Self {
-        self.media = Some((presence, closer));
-        self
-    }
-
-    /// Applies the configured plan limits and shared capacity.
-    #[must_use]
-    pub fn with_limits(mut self, plans: PlanCatalogue, capacity: Capacity) -> Self {
-        self.plans = plans;
-        self.capacity = capacity;
-        self
-    }
-
-    /// Uses other account and usage stores (the durable ones), keeping the rooms.
-    #[must_use]
-    pub fn with_stores(
-        mut self,
-        accounts: Arc<dyn AccountRepository>,
-        usage: Arc<dyn UsageRepository>,
-    ) -> Self {
-        self.accounts = accounts;
-        self.usage = usage;
-        self
-    }
-
     /// What each plan allows, for showing the plans.
     #[must_use]
     pub fn plans(&self) -> PlanCatalogue {
@@ -387,6 +334,7 @@ fn month_start(day: u32) -> u32 {
 
 mod capacity;
 mod media;
+mod setup;
 
 use capacity::{LiveCalls, owners_of, without_live_room};
 
