@@ -42,11 +42,11 @@ export class RemoteAudio {
 	): void {
 		if (!(track instanceof RemoteAudioTrack)) return;
 		if (participant.identity === AGENT_IDENTITY) {
-			if (this.#wants(publication)) this.#attach(track, 1);
+			if (this.#wants(publication)) this.#play(track, true);
 			else publication.setSubscribed(false);
 			return;
 		}
-		this.#attach(track, this.#originalVolumeOf(participant));
+		this.#play(track, this.#originalHeard(participant));
 	}
 
 	/** A translation was published: left unsubscribed unless it is into this listener's language. */
@@ -61,12 +61,12 @@ export class RemoteAudio {
 		this.#elements.delete(track);
 	}
 
-	/** Re-applies what is heard of `speaker`'s own voice (their language was just detected). */
+	/** Re-applies whether `speaker`'s own voice is heard. */
 	updateOriginal(speaker: string): void {
 		const participant = this.options.room.remoteParticipants.get(speaker);
 		const track = participant?.getTrackPublication(Track.Source.Microphone)?.track;
 		if (!participant || !(track instanceof RemoteAudioTrack)) return;
-		this.#setVolume(track, this.#originalVolumeOf(participant));
+		this.#play(track, this.#originalHeard(participant));
 	}
 
 	/** Stops playing everything: the call was left. */
@@ -87,13 +87,13 @@ export class RemoteAudio {
 	 * Silent unless this person speaks the language this listener hears (then there is no
 	 * translation), or nobody is translating (then nothing else would be heard).
 	 */
-	#originalVolumeOf(speaker: RemoteParticipant): number {
+	#originalHeard(speaker: RemoteParticipant): boolean {
 		const speech = {
 			detected: this.options.detectedLanguage(speaker.identity),
 			assumed: speaker.attributes[OUTPUT_LANGUAGE_ATTRIBUTE]
 		};
 		const translating = this.options.room.remoteParticipants.has(AGENT_IDENTITY);
-		return originalVolume(speech, this.options.listener().outputLanguage, translating);
+		return originalVolume(speech, this.options.listener().outputLanguage, translating) > 0;
 	}
 
 	#wants(publication: RemoteTrackPublication): boolean {
@@ -101,18 +101,24 @@ export class RemoteAudio {
 		return translated !== undefined && wantsTranslatedTrack(translated, this.options.listener());
 	}
 
-	#attach(track: RemoteAudioTrack, volume: number): void {
-		const element = track.attach();
-		element.hidden = true;
-		document.body.append(element);
-		this.#elements.set(track, element);
-		this.#setVolume(track, volume);
-	}
-
-	/** Also mutes the element: Safari on iPhone and iPad ignores a volume of 0. */
-	#setVolume(track: RemoteAudioTrack, volume: number): void {
-		track.setVolume(volume);
+	/**
+	 * Plays `track` or stops it. A silenced original is not attached at all, so nothing can
+	 * play it: unlocking audio unmutes every attached element, and Safari on iPhone ignores
+	 * a volume of 0.
+	 */
+	#play(track: RemoteAudioTrack, on: boolean): void {
 		const element = this.#elements.get(track);
-		if (element) element.muted = volume === 0;
+		if (!on) {
+			if (!element) return;
+			track.detach(element);
+			element.remove();
+			this.#elements.delete(track);
+			return;
+		}
+		if (element) return;
+		const attached = track.attach();
+		attached.hidden = true;
+		document.body.append(attached);
+		this.#elements.set(track, attached);
 	}
 }
