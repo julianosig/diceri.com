@@ -93,6 +93,9 @@ impl From<RoomChangeError> for LimitError {
     }
 }
 
+/// People at once in an unlimited account's call: the most any plan offers.
+pub(super) const UNLIMITED_PARTICIPANTS: u8 = 10;
+
 /// An account's plan, its limits and what it has used today and this month.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Allowance {
@@ -100,8 +103,9 @@ pub struct Allowance {
     pub limits: PlanLimits,
     pub used_today: u32,
     pub used_this_month: u32,
-    /// The operator's own test account: its calls have no time limit (its minutes are still
-    /// counted, and the service's shared capacity still applies, ending its calls too).
+    /// The operator's own test account: its calls have no time limit and hold up to
+    /// `UNLIMITED_PARTICIPANTS` people (its minutes are still counted, and the service's
+    /// shared capacity still applies, ending its calls too).
     pub unlimited: bool,
 }
 

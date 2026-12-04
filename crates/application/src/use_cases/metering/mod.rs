@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use diceri_domain::{Account, Room, RoomId, Username};
 
-use super::plan_limits::{Allowance, Capacity, LimitError, PlanCatalogue};
+use super::plan_limits::{Allowance, Capacity, LimitError, PlanCatalogue, UNLIMITED_PARTICIPANTS};
 use crate::ports::{
     AccountRepository, CallMembers, Clock, MediaPresence, MediaRoomCloser, RoomRepository,
     UsageRepository,
@@ -63,16 +63,21 @@ impl MeteringService {
     pub async fn allowance(&self, account: &Account) -> Result<Allowance, LimitError> {
         let today = self.today();
         let usage = &self.usage;
+        let unlimited = self.unlimited.contains(&account.username);
+        let mut limits = self.plans.limits(account.plan);
+        if unlimited {
+            limits.participants = limits.participants.max(UNLIMITED_PARTICIPANTS);
+        }
         Ok(Allowance {
             plan: account.plan,
-            limits: self.plans.limits(account.plan),
+            limits,
             used_today: usage
                 .account_minutes_between(&account.id, today, today)
                 .await?,
             used_this_month: usage
                 .account_minutes_between(&account.id, month_start(today), today)
                 .await?,
-            unlimited: self.unlimited.contains(&account.username),
+            unlimited,
         })
     }
 

@@ -68,7 +68,7 @@ in responses.
 | `DICERI_TEAM_PRICE_CENTS` | `7900` | team price shown on the plans, US cents a month |
 | `DICERI_MAX_LIVE_CALLS` | `15` | calls with someone in them at once, across the service |
 | `DICERI_MONTHLY_CALL_MINUTES` | `1500` | call minutes per UTC month across every account (keeps within the media free tier) |
-| `DICERI_UNLIMITED_ACCOUNTS` | unset | usernames, comma-separated, whose calls have no time limit (the operator's own existing test accounts); their minutes still count toward `DICERI_MONTHLY_CALL_MINUTES`, which still ends their calls |
+| `DICERI_UNLIMITED_ACCOUNTS` | unset | usernames, comma-separated, whose calls have no time limit and hold up to 10 people (the operator's own existing test accounts); their minutes still count toward `DICERI_MONTHLY_CALL_MINUTES`, which still ends their calls |
 | `DICERI_VOICE_CLONING` | `false` | `true` offers recording your own voice (needs the voice provider's key and the Soniox key) |
 | `DICERI_VOICE_KEY` | unset | 32 bytes in base64 (`openssl rand -base64 32`) encrypting each account's kept voice recording (ADR 0015); unset: recordings are not kept. Losing it loses the recordings (secret) |
 | `DICERI_VOICE_REQUIRED` | `false` | `true` makes joining a call need a recorded voice (ADR 0014); only with voice cloning |

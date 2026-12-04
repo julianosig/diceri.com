@@ -369,7 +369,11 @@ async fn an_unlimited_account_calls_past_every_time_limit() {
     }
     assert!(!f.room(&room).await.is_ended());
     assert!(f.closer.0.lock().unwrap().is_empty());
-    // Still counted, never refused, and no time left to show.
+    // Room for more people, still counted, never refused, and no time left to show.
+    assert_eq!(
+        metering.allowance(&work).await.unwrap().limits.participants,
+        10
+    );
     assert_eq!(metering.allowance(&work).await.unwrap().used_today, 10);
     assert!(metering.admit(&work).await.is_ok());
     assert_eq!(
