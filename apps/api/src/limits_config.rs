@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use anyhow::Context as _;
 use diceri_application::use_cases::{Capacity, GUEST_CALL_MS, PlanCatalogue};
-use diceri_domain::{PlanLimits, Room};
+use diceri_domain::{PlanLimits, Room, Username};
 
 /// `name` parsed as a number, or `default` when unset.
 fn number<T: FromStr>(name: &str, default: T) -> anyhow::Result<T> {
@@ -75,4 +75,21 @@ pub(crate) fn capacity_from_env() -> anyhow::Result<Capacity> {
         max_live_calls: number("DICERI_MAX_LIVE_CALLS", defaults.max_live_calls)?,
         monthly_minutes: number("DICERI_MONTHLY_CALL_MINUTES", defaults.monthly_minutes)?,
     })
+}
+
+/// `DICERI_UNLIMITED_ACCOUNTS`: usernames, comma-separated, whose calls have no time limit.
+pub(crate) fn unlimited_from_env() -> anyhow::Result<Vec<Username>> {
+    let Ok(raw) = env::var("DICERI_UNLIMITED_ACCOUNTS") else {
+        return Ok(Vec::new());
+    };
+    raw.split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| {
+            name.trim_start_matches('@')
+                .parse()
+                .ok()
+                .context("DICERI_UNLIMITED_ACCOUNTS must list usernames")
+        })
+        .collect()
 }

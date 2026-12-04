@@ -4,10 +4,11 @@ use std::path::PathBuf;
 
 use anyhow::Context as _;
 use diceri_application::use_cases::{Capacity, PlanCatalogue, is_usable_deployment};
+use diceri_domain::Username;
 use diceri_infra::synthesis::TtsProvider;
 use secrecy::SecretString;
 
-use crate::limits_config::{capacity_from_env, plans_from_env};
+use crate::limits_config::{capacity_from_env, plans_from_env, unlimited_from_env};
 
 /// Default POSTs per client per minute: generous for people, tight for scripts.
 const DEFAULT_WRITE_LIMIT: u32 = 60;
@@ -84,6 +85,9 @@ pub struct Config {
     pub plans: PlanCatalogue,
     /// Limits across every account (`DICERI_MAX_LIVE_CALLS`, `DICERI_MONTHLY_CALL_MINUTES`).
     pub capacity: Capacity,
+    /// Accounts whose calls have no time limit (`DICERI_UNLIMITED_ACCOUNTS`): the operator's
+    /// own test accounts.
+    pub unlimited_accounts: Vec<Username>,
 }
 
 impl Config {
@@ -149,6 +153,7 @@ impl Config {
             voice_key: voice_key_from_env()?,
             plans: plans_from_env()?,
             capacity: capacity_from_env()?,
+            unlimited_accounts: unlimited_from_env()?,
         })
     }
 
@@ -179,6 +184,7 @@ impl Config {
             voice_key: None,
             plans: PlanCatalogue::default(),
             capacity: Capacity::default(),
+            unlimited_accounts: Vec::new(),
         }
     }
 }

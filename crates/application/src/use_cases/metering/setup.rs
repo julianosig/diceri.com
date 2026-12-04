@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use diceri_domain::Username;
+
 use super::MeteringService;
 use crate::ports::{
     AccountRepository, Clock, MediaPresence, MediaRoomCloser, RoomRepository, UsageRepository,
@@ -27,7 +29,16 @@ impl MeteringService {
             capacity,
             media: None,
             calls: Arc::default(),
+            unlimited: Arc::default(),
         }
+    }
+
+    /// Lets these accounts' calls run without a time limit: the operator's own test
+    /// accounts. Their minutes are still counted, and the service's month still ends them.
+    #[must_use]
+    pub fn with_unlimited(mut self, accounts: impl IntoIterator<Item = Username>) -> Self {
+        self.unlimited = Arc::new(accounts.into_iter().collect());
+        self
     }
 
     /// Meters with the media server: who is in each call, and closing calls at a limit.

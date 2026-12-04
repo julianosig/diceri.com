@@ -100,12 +100,18 @@ pub struct Allowance {
     pub limits: PlanLimits,
     pub used_today: u32,
     pub used_this_month: u32,
+    /// The operator's own test account: its calls have no time limit (its minutes are still
+    /// counted, and the service's shared capacity still applies, ending its calls too).
+    pub unlimited: bool,
 }
 
 impl Allowance {
     /// The first limit already reached, if any (checked before a call starts).
     #[must_use]
     pub fn reached(&self) -> Option<LimitError> {
+        if self.unlimited {
+            return None;
+        }
         if self.used_today >= self.limits.daily_minutes {
             return Some(LimitError::DailyMinutes);
         }

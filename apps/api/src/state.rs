@@ -124,7 +124,8 @@ impl AppState {
         state.metering = state
             .metering
             .with_stores(accounts, usage)
-            .with_limits(config.plans, config.capacity);
+            .with_limits(config.plans, config.capacity)
+            .with_unlimited(config.unlimited_accounts.iter().cloned());
         state.secure_cookies = config.secure_cookies;
         state.voice_required = config.voice_required && state.voices.is_some();
         state = state.with_networks(config);

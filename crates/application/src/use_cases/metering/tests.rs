@@ -356,3 +356,31 @@ async fn one_call_the_media_server_cannot_see_does_not_stop_the_others() {
     assert_eq!(f.room(&seen).await.call_minutes, 1);
     assert_eq!(f.room(&unseen).await.call_minutes, 0);
 }
+
+#[tokio::test]
+async fn an_unlimited_account_calls_past_every_time_limit() {
+    let f = fixture();
+    let metering = f.metering.clone().with_unlimited(["work".parse().unwrap()]);
+    let work = f.account(1, "work").await;
+    let room = f.call(&work, 2).await;
+    // Past its plan's call, daily and monthly minutes (3, 5 and 8).
+    for _ in 0..10 {
+        metering.tick().await;
+    }
+    assert!(!f.room(&room).await.is_ended());
+    assert!(f.closer.0.lock().unwrap().is_empty());
+    // Still counted, never refused, and no time left to show.
+    assert_eq!(metering.allowance(&work).await.unwrap().used_today, 10);
+    assert!(metering.admit(&work).await.is_ok());
+    assert_eq!(
+        metering.minutes_left(&f.room(&room).await).await.unwrap(),
+        None
+    );
+    // The service's month (100 minutes) still ends it.
+    let ana = f.account(2, "ana").await;
+    for _ in 0..90 {
+        f.usage.add_minute(&ana.id, utc_day(NOW_MS)).await.unwrap();
+    }
+    metering.tick().await;
+    assert!(f.room(&room).await.is_ended());
+}

@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use diceri_domain::{Account, Room, RoomId};
+use diceri_domain::{Account, Room, RoomId, Username};
 
 use super::plan_limits::{Allowance, Capacity, LimitError, PlanCatalogue};
 use crate::ports::{
@@ -26,6 +26,8 @@ pub struct MeteringService {
     capacity: Capacity,
     media: Option<(Arc<dyn MediaPresence>, Arc<dyn MediaRoomCloser>)>,
     calls: Arc<Mutex<LiveCalls>>,
+    /// Accounts whose calls have no time limit (the operator's own test accounts).
+    unlimited: Arc<HashSet<Username>>,
 }
 
 /// What one tick saw: calls someone is in, calls it ended, and who is in each call it looked at.
@@ -70,7 +72,15 @@ impl MeteringService {
             used_this_month: usage
                 .account_minutes_between(&account.id, month_start(today), today)
                 .await?,
+            unlimited: self.unlimited.contains(&account.username),
         })
+    }
+
+    /// Whether the service's minutes for this month, across every account, are used up.
+    async fn month_used_up(&self) -> Result<bool, LimitError> {
+        let today = self.today();
+        let month = self.usage.total_between(month_start(today), today).await?;
+        Ok(month >= self.capacity.monthly_minutes)
     }
 
     /// Checks the owner may start or rejoin their room's call now.
@@ -79,9 +89,7 @@ impl MeteringService {
         if let Some(reached) = allowance.reached() {
             return Err(reached);
         }
-        let today = self.today();
-        let month = self.usage.total_between(month_start(today), today).await?;
-        if month >= self.capacity.monthly_minutes {
+        if self.month_used_up().await? {
             return Err(LimitError::MonthlyCapacity);
         }
         let now_ms = self.clock.now_ms();
@@ -104,12 +112,16 @@ impl MeteringService {
         Ok(())
     }
 
-    /// Minutes before a limit ends `room`'s call; `None` when its owner is unknown.
+    /// Minutes before a limit ends `room`'s call; `None` when its owner is unknown or has
+    /// no time limit.
     pub async fn minutes_left(&self, room: &Room) -> Result<Option<u32>, LimitError> {
         let Some(stored) = self.accounts.find_by_username(&room.owner).await? else {
             return Ok(None);
         };
         let allowance = self.allowance(&stored.account).await?;
+        if allowance.unlimited {
+            return Ok(None);
+        }
         let call_left = allowance
             .limits
             .call_minutes
@@ -283,7 +295,12 @@ impl MeteringService {
                 .add_minute(&owner.account.id, self.today())
                 .await?;
             let allowance = self.allowance(&owner.account).await?;
-            limit = Some((allowance.limits.call_minutes, allowance.reached().is_some()));
+            // An unlimited call runs until the service's month is used up, not forever.
+            limit = Some(if allowance.unlimited {
+                (u32::MAX, self.month_used_up().await?)
+            } else {
+                (allowance.limits.call_minutes, allowance.reached().is_some())
+            });
         }
         // Applied to the room as it is now: the account lookups above take time, and a copy
         // read before them would undo a guest let in or a voice recorded meanwhile.
