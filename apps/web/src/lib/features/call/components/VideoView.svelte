@@ -11,6 +11,14 @@
 
 	let { track, mirrored = false, class: className }: Props = $props();
 	let element = $state<HTMLVideoElement>();
+	/**
+	 * A phone held upright sends a tall picture: cropped to fill a wide tile, only its middle
+	 * would show, magnified several times. It is shown whole instead.
+	 */
+	let portrait = $state(false);
+	const measure = () => {
+		if (element) portrait = element.videoHeight > element.videoWidth;
+	};
 
 	$effect(() => {
 		if (!element) return;
@@ -25,7 +33,14 @@
 <!-- A participant's camera; muted because sound comes from the audio tracks. -->
 <video
 	bind:this={element}
-	class={cn('size-full object-cover', mirrored && '-scale-x-100', className)}
+	class={cn(
+		'size-full',
+		portrait ? 'object-contain' : 'object-cover',
+		mirrored && '-scale-x-100',
+		className
+	)}
+	onresize={measure}
+	onloadedmetadata={measure}
 	autoplay
 	playsinline
 	muted
