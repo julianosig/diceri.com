@@ -37,3 +37,6 @@ Passwords in plain text, audio, transcripts, translations and voice embeddings
 ([ADR 0006](decisions/0006-voice-cloning-consent.md),
 [ADR 0007](decisions/0007-transcripts-stay-in-the-browser.md)). Voice clones live at the
 speech provider only for the call and are deleted when the speaker leaves.
+
+A call recording is made by the browser from its own tab, after the browser asks to share it,
+and saved as a video file on that person's device; nothing of it reaches the server.

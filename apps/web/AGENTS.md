@@ -43,12 +43,14 @@ Features today:
 | `lobby`       | pre-join (name, mic preview), guest knock and waiting, host join requests |
 | `call`        | LiveKit session, participant tiles, control bar, audio settings, stats    |
 | `translation` | agent contract, caption feed, what each listener hears                    |
+| `recording`   | records the call as this tab shows it, saved as a video on the device     |
 | `meeting`     | orchestrates one visit: pre-join → waiting → call → left                  |
 | `account`     | onboarding (username check, password, mascot), sign-in, session badge     |
 | `presence`    | the live board: who is online and the public rooms                        |
 | `landing`     | home-page presentation (hero animation)                                   |
 
-Dependency direction: `meeting` → `lobby` → `call` → `translation`, `room`. Never import upwards.
+Dependency direction: `meeting` → `lobby` → `call` → `translation`, `room`, `recording`. Never
+import upwards.
 
 ## Rules
 
